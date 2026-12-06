@@ -96,6 +96,13 @@ describe("fetchUmamiValues", () => {
     expect(headers["x-umami-api-key"]).toBeUndefined();
   });
 
+  it("drops every trailing slash from the API URL", async () => {
+    const fetch = vi.fn(async () => response([]));
+    await fetchUmamiValues({ ...base, apiUrl: "https://stats.example.com/api///", fetch });
+    const [url] = fetch.mock.calls[0] as unknown as [string];
+    expect(new URL(url).pathname).toBe("/api/websites/site/event-data/values");
+  });
+
   it("splits a window that hits the row limit", async () => {
     const full: ValueRow[] = Array.from({ length: UMAMI_ROW_LIMIT }, (_, i) => ({ value: `p${i}:up`, total: 1 }));
     const fetch = vi.fn(async (url: string) => {

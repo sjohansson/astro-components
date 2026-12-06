@@ -12,7 +12,7 @@ const PACKAGE = "@plausible-analytics/tracker";
 const PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url));
 const MANIFEST = new URL("../package.json", import.meta.url);
 const INSTALLED = new URL(`../node_modules/${PACKAGE}/`, import.meta.url);
-const REGISTRY_URL = `https://registry.npmjs.org/${PACKAGE.replace("/", "%2F")}`;
+const REGISTRY_URL = `https://registry.npmjs.org/${PACKAGE.replaceAll("/", "%2F")}`;
 const check = process.argv.includes("--check");
 
 const exec = promisify(execCallback);

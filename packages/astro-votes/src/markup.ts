@@ -35,7 +35,7 @@ function button(vote: "up" | "down", label: string, count: number, pressed: bool
     `<button type="button" class="vote-buttons__button" data-vote="${vote}" aria-pressed="${pressed}">` +
     (vote === "up" ? PLUS_ICON : MINUS_ICON) +
     `<span class="vote-buttons__label">${escapeHtml(label)}</span>` +
-    `<span class="vote-buttons__count" data-count="${vote}">${count}</span>` +
+    `<span class="vote-buttons__count" data-count="${vote}">${escapeHtml(String(count))}</span>` +
     "</button>"
   );
 }
