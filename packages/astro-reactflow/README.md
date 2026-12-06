@@ -180,12 +180,12 @@ The component ships self-contained light/dark styles via overridable CSS custom 
 }
 ```
 
-Node outlines use `--arf-node-border-color`, which falls back to `--arf-border`. `input` and `output` nodes set it to
-their accent color. The wrapper's node rules have zero specificity, so set the variable (or plain `border-color`) on the
-wrapper, on a page ancestor, or on one node through its `className`:
+Node outlines use `--arf-node-border-color`. While it is unset, `input` nodes use `--arf-input-accent`, `output` nodes
+use `--arf-output-accent`, and all other nodes use `--arf-border`. Once you set it, it applies to every node type. Set it
+(or plain `border-color`) on the wrapper, on a page ancestor, or on one node through its `className`:
 
 ```css
-/* All nodes in every diagram */
+/* All nodes in every diagram, input and output nodes included */
 .reactflow-wrapper {
   --arf-node-border-color: #94a3b8;
 }

@@ -196,22 +196,24 @@
 }
 
 /* Node border color. React Flow draws the built-in node types with the
-   `--xy-node-border` shorthand, so set that on each node from
-   `--arf-node-border-color` (falling back to `--arf-border`). It is resolved on
-   the node itself, so the variable can be set on the wrapper, a page ancestor or
-   a single node's `className`. `:where()` keeps these rules at zero
-   specificity: a site's own `--arf-node-border-color` or plain `border-color`
-   rule always wins. */
+   `--xy-node-border` shorthand, so set that on each node from the public
+   `--arf-node-border-color`. The stylesheet never declares that variable
+   itself, so a value set on the wrapper, a page ancestor or a single node's
+   `className` reaches every node type. Until it is set, each node falls back to
+   the private `--_arf-node-border-fallback`: `--arf-border`, or the accent
+   color for `input` and `output` nodes. `:where()` keeps these rules at zero
+   specificity, so a site's own `border-color` rule always wins. */
 :where(.reactflow-wrapper) :where(.react-flow__node) {
-  --xy-node-border: 1px solid var(--arf-node-border-color, var(--arf-border));
+  --_arf-node-border-fallback: var(--arf-border);
+  --xy-node-border: 1px solid var(--arf-node-border-color, var(--_arf-node-border-fallback));
 }
 
 :where(.reactflow-wrapper) :where(.react-flow__node-input) {
-  --arf-node-border-color: var(--arf-input-accent);
+  --_arf-node-border-fallback: var(--arf-input-accent);
 }
 
 :where(.reactflow-wrapper) :where(.react-flow__node-output) {
-  --arf-node-border-color: var(--arf-output-accent);
+  --_arf-node-border-fallback: var(--arf-output-accent);
 }
 
 .reactflow-wrapper .react-flow__controls {
