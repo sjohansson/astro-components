@@ -22,6 +22,13 @@ const MIN_WINDOW_MS = 60_000;
 /** Stays under Umami Cloud's 50 calls per 15 seconds per key. */
 const REQUEST_GAP_MS = 350;
 
+/** Drops trailing slashes. A loop, not `/\/+$/`, which backtracks quadratically on a long run of slashes. */
+function trimTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
 /** Adds up rows into per-item counts. Rows that are not vote values are ignored. */
 export function fold(rows: Iterable<ValueRow>): Record<string, VoteCounts> {
   const tallies = new Map<string, Record<VoteOp, number>>();
@@ -112,7 +119,7 @@ export interface UmamiFetchOptions {
 export async function fetchUmamiValues(options: UmamiFetchOptions): Promise<ValueRow[]> {
   const doFetch = options.fetch ?? globalThis.fetch;
   const gap = options.requestGap ?? REQUEST_GAP_MS;
-  const base = options.apiUrl.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(options.apiUrl);
   const eventName = options.eventName ?? DEFAULT_EVENT_NAME;
   const propertyName = options.propertyName ?? DEFAULT_PROPERTY_NAME;
   // Umami Cloud reads the key from its own header. Self-hosted takes a bearer token.
