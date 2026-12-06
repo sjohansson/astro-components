@@ -13,6 +13,7 @@ const toPng = vi.fn();
 const toSvg = vi.fn();
 const setEdges = vi.fn();
 const addEdge = vi.fn();
+const fitView = vi.fn();
 // Function props do not survive the JSON in data-props, so the latest ones are kept here.
 // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
 let flowHandlers: Record<string, any> = {};
@@ -51,7 +52,7 @@ vi.mock("@xyflow/react", async () => {
     // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
     Panel: ({ children }: any) => <div>{children}</div>,
     useReactFlow: () => ({
-      fitView: vi.fn(),
+      fitView: (...args: unknown[]) => fitView(...args),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
       setViewport: vi.fn(),
     }),
@@ -367,13 +368,13 @@ describe("auto color mode detection", () => {
   it("detects dark from the .dark class", () => {
     document.documentElement.classList.add("dark");
     render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-    expect(flowProps().colorMode).toBe("dark");
+    expect(flowProps().className).toBe("dark");
   });
 
   it("detects dark from a data-theme value containing 'dark'", () => {
     document.documentElement.setAttribute("data-theme", "seventies-dark");
     render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-    expect(flowProps().colorMode).toBe("dark");
+    expect(flowProps().className).toBe("dark");
   });
 
   it("detects light from the .light class even when the OS prefers dark", () => {
@@ -386,7 +387,7 @@ describe("auto color mode detection", () => {
     try {
       document.documentElement.classList.add("light");
       render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-      expect(flowProps().colorMode).toBe("light");
+      expect(flowProps().className).toBe("light");
     } finally {
       if (original) {
         Object.defineProperty(window, "matchMedia", original);
@@ -397,7 +398,7 @@ describe("auto color mode detection", () => {
   it("detects light from data-theme-scheme", () => {
     document.documentElement.setAttribute("data-theme-scheme", "light");
     render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-    expect(flowProps().colorMode).toBe("light");
+    expect(flowProps().className).toBe("light");
   });
 
   it("falls back to the OS preference when the page gives no theme signal", () => {
@@ -414,7 +415,7 @@ describe("auto color mode detection", () => {
     });
     try {
       render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-      expect(flowProps().colorMode).toBe("dark");
+      expect(flowProps().className).toBe("dark");
     } finally {
       if (original) {
         Object.defineProperty(window, "matchMedia", original);
@@ -424,11 +425,11 @@ describe("auto color mode detection", () => {
 
   it("follows a later theme change on <html>", async () => {
     render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-    expect(flowProps().colorMode).toBe("light");
+    expect(flowProps().className).toBe("light");
 
     document.documentElement.classList.add("scheme-dark");
     await waitFor(() => {
-      expect(flowProps().colorMode).toBe("dark");
+      expect(flowProps().className).toBe("dark");
     });
   });
 
@@ -436,7 +437,7 @@ describe("auto color mode detection", () => {
     render(<ReactFlowWrapper nodes={nodes} edges={edges} colorMode="light" />);
     document.documentElement.classList.add("scheme-dark");
     await waitFor(() => {
-      expect(flowProps().colorMode).toBe("light");
+      expect(flowProps().className).toBe("light");
     });
   });
 });
@@ -471,5 +472,12 @@ describe("focus mode viewport", () => {
 
     fireEvent.keyDown(window, { key: "Enter" });
     expect(document.body.style.overflow).toBe("hidden");
+  });
+
+  it("fits the view with percentage padding, which React Flow 12 and 13 read alike", async () => {
+    fitView.mockClear();
+    render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+    fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
+    await waitFor(() => expect(fitView).toHaveBeenCalledWith({ padding: "6.5%", duration: 400 }));
   });
 });

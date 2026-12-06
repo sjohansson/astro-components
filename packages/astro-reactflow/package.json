@@ -48,7 +48,7 @@
   },
   "peerDependencies": {
     "@astrojs/react": "^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0",
-    "@xyflow/react": "^12.3.5",
+    "@xyflow/react": "^12.5.3 || ^13.0.0",
     "astro": "^5.0.0 || ^6.0.0 || ^7.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -63,7 +63,7 @@
     "@testing-library/react": "^16.3.2",
     "@types/react": "^19.2.16",
     "@types/react-dom": "^19.2.3",
-    "@xyflow/react": "^12.10.2",
+    "@xyflow/react": "^13.0.3",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

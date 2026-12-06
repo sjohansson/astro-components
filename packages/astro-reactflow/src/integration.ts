@@ -117,7 +117,7 @@ import "@sjohansson/astro-reactflow/styles.css";`,
               },
               optimizeDeps: {
                 // Pre-bundling React Flow also bundles what it imports, including
-                // Zustand's CJS `use-sync-external-store` shim, so the browser never
+                // (in React Flow 12) Zustand's CJS `use-sync-external-store` shim, so the browser never
                 // sees a CJS module. Do not list the shim separately: under pnpm it
                 // is not resolvable from the consumer root and Vite warns on every
                 // dev start.

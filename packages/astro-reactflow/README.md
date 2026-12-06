@@ -100,6 +100,7 @@ If `autoRegisterReact` is disabled and `@astrojs/react` is not present, the inte
 | `className`          | `string`                              | —                | Extra classes on the outer wrapper.                                        |
 | `style`              | `CSSProperties`                       | —                | Extra inline styles on the outer wrapper.                                  |
 | `enableExport`       | `boolean`                             | `false`          | Show PNG / SVG export buttons.                                             |
+| `hideAttribution`    | `boolean`                             | `false`          | Hide the React Flow attribution link (see [Attribution](#attribution)).    |
 
 #### `DiagramNode`
 
@@ -158,16 +159,17 @@ Pass `miniMapSize` to resize the minimap. Omitting it keeps React Flow's default
 
 The component ships self-contained light/dark styles via overridable CSS custom properties on `.reactflow-wrapper` (delivered by the integration, or via the `@sjohansson/astro-reactflow/styles.css` export). Override them to match your site:
 
-| Variable                | Purpose                               |
-| ----------------------- | ------------------------------------- |
-| `--arf-surface`         | Diagram canvas background             |
-| `--arf-chrome-surface`  | Title/description/control surfaces    |
-| `--arf-text`            | Body text / node text / edge stroke   |
-| `--arf-heading`         | Title text                            |
-| `--arf-border`          | Borders and node outlines             |
-| `--arf-button-hover-bg` | Button hover background               |
-| `--arf-input-accent`    | `input` node border + connection line |
-| `--arf-output-accent`   | `output` node border                  |
+| Variable                  | Purpose                                    |
+| ------------------------- | ------------------------------------------ |
+| `--arf-surface`           | Diagram canvas background                  |
+| `--arf-chrome-surface`    | Title/description/control surfaces         |
+| `--arf-text`              | Body text / node text / edge stroke        |
+| `--arf-heading`           | Title text                                 |
+| `--arf-border`            | Borders and node outlines                  |
+| `--arf-node-border-color` | Node outlines (defaults to `--arf-border`) |
+| `--arf-button-hover-bg`   | Button hover background                    |
+| `--arf-input-accent`      | `input` node border + connection line      |
+| `--arf-output-accent`     | `output` node border                       |
 
 ```css
 /* Map the wrapper onto your own design tokens */
@@ -178,7 +180,34 @@ The component ships self-contained light/dark styles via overridable CSS custom 
 }
 ```
 
+Node outlines use `--arf-node-border-color`. While it is unset, `input` nodes use `--arf-input-accent`, `output` nodes
+use `--arf-output-accent`, and all other nodes use `--arf-border`. Once you set it, it applies to every node type. Set it
+(or plain `border-color`) on the wrapper, on a page ancestor, or on one node through its `className`:
+
+```css
+/* All nodes in every diagram, input and output nodes included */
+.reactflow-wrapper {
+  --arf-node-border-color: #94a3b8;
+}
+
+/* A single node: { id: "db", label: "Database", className: "node-db", ... } */
+.node-db {
+  --arf-node-border-color: #f59e0b;
+}
+```
+
 The resolved mode is also reflected as `data-color-mode="light" | "dark"` on `.reactflow-wrapper`, so you can target it from your own CSS.
+
+## Attribution
+
+React Flow shows a small "React Flow" link in the corner of every diagram, and the wrapper keeps it by default. Pass
+`hideAttribution` to remove it, as you would with React Flow's own `proOptions={{ hideAttribution: true }}`. React Flow
+asks that you only hide it with a [React Flow Pro](https://reactflow.dev/pro) subscription, and logs a reminder in
+development when it is hidden.
+
+```astro
+<ReactFlowWrapper client:only="react" hideAttribution nodes={nodes} edges={edges} />
+```
 
 ## Development
 
@@ -189,4 +218,4 @@ pnpm build  # emit ESM + .d.ts to dist/
 pnpm clean  # remove build output
 ```
 
-All React, React Flow, and `@astrojs/react` deps are peer-based — consumers bring their own versions. Supported ranges: `astro` 5, 6, or 7; `@astrojs/react` 4, 5, 6, or 7; `react`/`react-dom` 19; `@xyflow/react` 12.
+All React, React Flow, and `@astrojs/react` deps are peer-based — consumers bring their own versions. Supported ranges: `astro` 5, 6, or 7; `@astrojs/react` 4, 5, 6, or 7; `react`/`react-dom` 19; `@xyflow/react` 12 (12.5.3 or later) or 13.
