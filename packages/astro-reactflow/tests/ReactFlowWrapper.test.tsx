@@ -126,6 +126,13 @@ describe("ReactFlowWrapper", () => {
       expect(screen.getByRole("button", { name: /Export as PNG/i })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Export as SVG/i })).toBeInTheDocument();
     });
+
+    it("shows the React Flow attribution by default and hides it when asked", () => {
+      const { rerender } = render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      expect(flowProps().proOptions).toEqual({ hideAttribution: false });
+      rerender(<ReactFlowWrapper nodes={nodes} edges={edges} hideAttribution />);
+      expect(flowProps().proOptions).toEqual({ hideAttribution: true });
+    });
   });
 
   describe("focus mode", () => {
@@ -257,24 +264,24 @@ describe("ReactFlowWrapper", () => {
   describe("color mode", () => {
     it("defaults to light", () => {
       render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-      expect(flowProps().colorMode).toBe("light");
+      expect(flowProps().className).toBe("light");
     });
 
     it("honors an explicit dark colorMode", () => {
       render(<ReactFlowWrapper nodes={nodes} edges={edges} colorMode="dark" />);
-      expect(flowProps().colorMode).toBe("dark");
+      expect(flowProps().className).toBe("dark");
     });
 
     it("auto-detects dark via the scheme-dark class", () => {
       document.documentElement.classList.add("scheme-dark");
       render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-      expect(flowProps().colorMode).toBe("dark");
+      expect(flowProps().className).toBe("dark");
     });
 
     it("auto-detects dark via data-theme-scheme", () => {
       document.documentElement.setAttribute("data-theme-scheme", "dark");
       render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
-      expect(flowProps().colorMode).toBe("dark");
+      expect(flowProps().className).toBe("dark");
     });
 
     it("reflects the resolved mode on the wrapper data attribute", () => {

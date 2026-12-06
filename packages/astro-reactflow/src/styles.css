@@ -163,7 +163,6 @@
 .reactflow-wrapper .react-flow {
   --xy-background-color: var(--arf-surface);
   --xy-node-background-color: var(--arf-chrome-surface);
-  --xy-node-border-color: var(--arf-border);
   --xy-node-color: var(--arf-text);
   --xy-edge-stroke: var(--arf-text);
   --xy-edge-label-background-color: var(--arf-surface);
@@ -180,6 +179,12 @@
 .reactflow-wrapper .react-flow__node {
   border-width: 1px;
   border-radius: 0.375rem;
+}
+
+/* React Flow 13 puts its styles in `@layer xyflow`, which any unlayered rule
+   beats whatever its specificity. Leave hovered, selected and focused nodes
+   alone so React Flow's own hover/selection shadows still show. */
+.reactflow-wrapper .react-flow__node:not(.selectable:is(:hover, .selected, :focus, :focus-visible)) {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
@@ -190,12 +195,23 @@
   font-size: 0.875rem;
 }
 
-.reactflow-wrapper .react-flow__node-input {
-  border-color: var(--arf-input-accent);
+/* Node border color. React Flow draws the built-in node types with the
+   `--xy-node-border` shorthand, so set that on each node from
+   `--arf-node-border-color` (falling back to `--arf-border`). It is resolved on
+   the node itself, so the variable can be set on the wrapper, a page ancestor or
+   a single node's `className`. `:where()` keeps these rules at zero
+   specificity: a site's own `--arf-node-border-color` or plain `border-color`
+   rule always wins. */
+:where(.reactflow-wrapper) :where(.react-flow__node) {
+  --xy-node-border: 1px solid var(--arf-node-border-color, var(--arf-border));
 }
 
-.reactflow-wrapper .react-flow__node-output {
-  border-color: var(--arf-output-accent);
+:where(.reactflow-wrapper) :where(.react-flow__node-input) {
+  --arf-node-border-color: var(--arf-input-accent);
+}
+
+:where(.reactflow-wrapper) :where(.react-flow__node-output) {
+  --arf-node-border-color: var(--arf-output-accent);
 }
 
 .reactflow-wrapper .react-flow__controls {

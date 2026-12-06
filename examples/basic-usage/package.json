@@ -16,7 +16,7 @@
     "@sjohansson/astro-umami": "workspace:*",
     "@sjohansson/astro-version-note": "workspace:*",
     "@sjohansson/astro-votes": "workspace:*",
-    "@xyflow/react": "^12.11.0",
+    "@xyflow/react": "^13.0.3",
     "astro": "^7.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"

@@ -138,6 +138,12 @@ export interface ReactFlowWrapperProps {
   style?: CSSProperties;
   /** Enable PNG / SVG export buttons (default: false). */
   enableExport?: boolean;
+  /**
+   * Hide the "React Flow" attribution link (default: false, so it shows). This is
+   * React Flow's own `proOptions.hideAttribution`. React Flow asks you to hide it
+   * only with a React Flow Pro subscription: https://reactflow.dev/pro
+   */
+  hideAttribution?: boolean;
 }
 
 const toCssDimension = (value: number | string): string => (typeof value === "number" ? `${value}px` : value);
@@ -313,6 +319,7 @@ function ReactFlowWrapperInner({
   className,
   style,
   enableExport = false,
+  hideAttribution = false,
 }: ReactFlowWrapperProps) {
   const paneRef = useRef<HTMLDivElement>(null);
   const [isFocusMode, setIsFocusMode] = useState(false);
@@ -407,7 +414,9 @@ function ReactFlowWrapperInner({
       setIsFocusMode(true);
       // Fit once the container has settled into fixed positioning (250ms anim).
       setTimeout(() => {
-        fitViewFn({ padding: 0.15, duration: 400 });
+        // A `%` string, not a bare number: React Flow 13 reads unitless padding
+        // as px, 12 as a zoom ratio. 6.5% per side matches 12's old `0.15`.
+        fitViewFn({ padding: "6.5%", duration: 400 });
       }, 100);
     } else {
       document.body.style.overflow = "";
@@ -512,13 +521,17 @@ function ReactFlowWrapperInner({
           edges={edgesToRender}
           {...interactionProps}
           fitView={fitView}
-          colorMode={resolvedColorMode}
+          // React Flow 12 (`colorMode`) and 13 (`forceColorMode`) both apply the
+          // mode as a `dark`/`light` class on `.react-flow`. Setting the class
+          // directly works on both majors without passing a prop one of them
+          // would forward to the DOM as an unknown attribute.
+          className={resolvedColorMode}
           nodesDraggable={interactive}
           nodesConnectable={interactive}
           elementsSelectable={interactive}
           panOnDrag
           zoomOnScroll
-          proOptions={{ hideAttribution: true }}
+          proOptions={{ hideAttribution }}
         >
           <Background
             id={`bg-${diagramId}`}
