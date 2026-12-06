@@ -4,6 +4,11 @@ packages:
 allowBuilds:
   esbuild: true
   sharp: true
+overrides:
+  # GHSA-238p-pmpm-9mq7: micromark-extension-math@3.1.0 (via markdownlint) pins katex ^0.16.0,
+  # which has no patched release. markdownlint only uses the math tokenizer, never KaTeX rendering,
+  # so the major bump is safe. Drop once micromark-extension-math allows katex >=0.18.2.
+  micromark-extension-math>katex: ^0.18.2
 minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
   - baseline-browser-mapping@2.11.16
