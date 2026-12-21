@@ -52,6 +52,12 @@
   animation: arf-focus-mode-in 0.25s ease-out;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .reactflow-wrapper.reactflow-focus-mode {
+    animation: none;
+  }
+}
+
 @keyframes arf-focus-mode-in {
   from {
     opacity: 0;

@@ -216,9 +216,12 @@ const useMiniMapDimensions = (
 
   // Non-relative sizes resolve synchronously; relative sizes start from the
   // default until the pane can be measured in the layout effect below.
-  const [dims, setDims] = useState<{ width: number; height: number } | null>(() =>
-    spec === null ? null : relative ? MINIMAP_DEFAULT : measure(),
-  );
+  const [dims, setDims] = useState<{ width: number; height: number } | null>(() => {
+    if (spec === null) {
+      return null;
+    }
+    return relative ? MINIMAP_DEFAULT : measure();
+  });
 
   useLayoutEffect(() => {
     setDims(measure());
@@ -246,16 +249,16 @@ const detectAutoColorMode = (): ColorMode => {
   const hasDarkSignal =
     root.classList.contains("dark") ||
     root.classList.contains("scheme-dark") ||
-    root.getAttribute("data-theme-scheme") === "dark" ||
-    (root.getAttribute("data-theme")?.includes("dark") ?? false);
+    root.dataset["themeScheme"] === "dark" ||
+    (root.dataset["theme"]?.includes("dark") ?? false);
   if (hasDarkSignal) {
     return "dark";
   }
   const hasLightSignal =
     root.classList.contains("light") ||
     root.classList.contains("scheme-light") ||
-    root.getAttribute("data-theme-scheme") === "light" ||
-    (root.getAttribute("data-theme")?.includes("light") ?? false);
+    root.dataset["themeScheme"] === "light" ||
+    (root.dataset["theme"]?.includes("light") ?? false);
   if (hasLightSignal) {
     return "light";
   }
@@ -320,7 +323,7 @@ function ReactFlowWrapperInner({
   style,
   enableExport = false,
   hideAttribution = false,
-}: ReactFlowWrapperProps) {
+}: Readonly<ReactFlowWrapperProps>) {
   const paneRef = useRef<HTMLDivElement>(null);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [savedViewport, setSavedViewport] = useState<Viewport | null>(null);
@@ -380,7 +383,7 @@ function ReactFlowWrapperInner({
         if (edge.animated !== undefined) reactFlowEdge.animated = edge.animated;
 
         // Per-edge marker takes precedence over the diagram default.
-        const markerSetting = edge.markerEnd !== undefined ? edge.markerEnd : defaultMarkerEnd;
+        const markerSetting = edge.markerEnd ?? defaultMarkerEnd;
         if (markerSetting === "arrow") {
           reactFlowEdge.markerEnd = { type: MarkerType.Arrow };
         } else if (markerSetting === "arrowclosed" || markerSetting === true) {
@@ -662,7 +665,7 @@ function ReactFlowWrapperInner({
  * />
  * ```
  */
-export default function ReactFlowWrapper(props: ReactFlowWrapperProps) {
+export default function ReactFlowWrapper(props: Readonly<ReactFlowWrapperProps>) {
   return (
     <ReactFlowProvider>
       <ReactFlowWrapperInner {...props} />
