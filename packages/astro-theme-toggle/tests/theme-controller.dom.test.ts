@@ -445,32 +445,16 @@ describe("<theme-controller> programmatic API", () => {
 describe("<theme-controller> setVariant (deprecated)", () => {
   const full = () => mount({ preset: "full", themes: JSON.stringify(seventiesThemes) });
 
-  it("maps 'system' onto every axis following the OS", () => {
-    full().setVariant("system");
-    expect(localStorage.getItem("theme-scheme")).toBe("system");
-    expect(localStorage.getItem("theme-contrast")).toBe("system");
-    expect(localStorage.getItem("theme-variation")).toBe("normal");
-  });
-
-  it("maps a plain scheme key", () => {
-    full().setVariant("base-dark");
-    expect(localStorage.getItem("theme-scheme")).toBe("dark");
-    expect(localStorage.getItem("theme-contrast")).toBe("normal");
-    expect(localStorage.getItem("theme-variation")).toBe("normal");
-  });
-
-  it("maps the high-contrast key onto the contrast axis", () => {
-    full().setVariant("high-contrast-dark");
-    expect(localStorage.getItem("theme-scheme")).toBe("dark");
-    expect(localStorage.getItem("theme-contrast")).toBe("more");
-    expect(localStorage.getItem("theme-variation")).toBe("normal");
-  });
-
-  it("maps a color-blind key onto the color-vision axis", () => {
-    full().setVariant("color-blind-protanopia-light");
-    expect(localStorage.getItem("theme-scheme")).toBe("light");
-    expect(localStorage.getItem("theme-contrast")).toBe("normal");
-    expect(localStorage.getItem("theme-variation")).toBe("protanopia");
+  it.each([
+    ["'system' onto every axis following the OS", "system", "system", "system", "normal"],
+    ["a plain scheme key", "base-dark", "dark", "normal", "normal"],
+    ["the high-contrast key onto the contrast axis", "high-contrast-dark", "dark", "more", "normal"],
+    ["a color-blind key onto the color-vision axis", "color-blind-protanopia-light", "light", "normal", "protanopia"],
+  ])("maps %s", (_, variant, scheme, contrast, variation) => {
+    full().setVariant(variant);
+    expect(localStorage.getItem("theme-scheme")).toBe(scheme);
+    expect(localStorage.getItem("theme-contrast")).toBe(contrast);
+    expect(localStorage.getItem("theme-variation")).toBe(variation);
   });
 
   it("leaves the scheme axis alone for a key with no scheme suffix", () => {

@@ -171,7 +171,7 @@ describe("Theme families", () => {
     expect(kawaiiThemes.length).toBeGreaterThan(0);
     expect(lessIsMoreThemes.length).toBeGreaterThan(0);
     expect(seventiesThemes.length).toBeGreaterThan(0);
-    expect(allBundledThemes.length).toBe(kawaiiThemes.length + lessIsMoreThemes.length + seventiesThemes.length);
+    expect(allBundledThemes).toHaveLength(kawaiiThemes.length + lessIsMoreThemes.length + seventiesThemes.length);
   });
 
   it("kawaii themes should have correct family", async () => {

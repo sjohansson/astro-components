@@ -78,14 +78,14 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     return this.getAttribute("attribute-companions") !== "false";
   }
 
-  private reinit = (): void => {
+  private readonly reinit = (): void => {
     this.button = this.querySelector("button");
     this.sunIcon = this.querySelector(".sun-icon");
     this.moonIcon = this.querySelector(".moon-icon");
     this.applyTheme(this.getTheme());
   };
 
-  private handleClick = (): void => {
+  private readonly handleClick = (): void => {
     const current = this.getTheme();
     this.applyTheme(current === "dark" ? "light" : "dark");
   };
