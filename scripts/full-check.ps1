@@ -8,6 +8,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $scriptDir
 Push-Location $repoRoot
 Write-Host "📂 Working directory: $repoRoot" -ForegroundColor DarkGray
+Write-Host "🟢 Node: $(node --version)" -ForegroundColor DarkGray
 
 $failed = $false
 
