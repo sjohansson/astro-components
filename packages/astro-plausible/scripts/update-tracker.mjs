@@ -14,6 +14,10 @@ const MANIFEST = new URL("../package.json", import.meta.url);
 const INSTALLED = new URL(`../node_modules/${PACKAGE}/`, import.meta.url);
 const REGISTRY_URL = `https://registry.npmjs.org/${PACKAGE.replaceAll("/", "%2F")}`;
 const check = process.argv.includes("--check");
+// Registry answers must match these before they are logged.
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/;
+const RANGE_PATTERN = /^[~^]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
 
 const exec = promisify(execCallback);
 
@@ -30,18 +34,19 @@ async function installedVersion() {
   return JSON.parse(await readFile(new URL("package.json", INSTALLED), "utf8")).version;
 }
 
-/** The newest version on npm. */
+/** The newest version on npm, or undefined when the registry does not give a valid version. */
 async function latestVersion() {
   const res = await fetch(REGISTRY_URL, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`Could not read ${PACKAGE} from npm: HTTP ${res.status}`);
-  return (await res.json())["dist-tags"]?.latest;
+  const tag = (await res.json())["dist-tags"]?.latest;
+  return typeof tag === "string" ? VERSION_PATTERN.exec(tag)?.[0] : undefined;
 }
 
 /** The minimum version declared in package.json's dependency range. */
 async function declaredFloor() {
   const manifest = JSON.parse(await readFile(MANIFEST, "utf8"));
   const range = manifest.dependencies?.[PACKAGE];
-  const match = typeof range === "string" && range.match(/^[~^]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/);
+  const match = typeof range === "string" && RANGE_PATTERN.exec(range);
   if (!match) throw new Error(`Cannot determine the declared version floor from ${range}.`);
   return match[1];
 }
@@ -52,7 +57,7 @@ async function publishedOn(version) {
     const res = await fetch(REGISTRY_URL, { signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const time = (await res.json()).time?.[version];
-    return time ? time.slice(0, 10) : "an unknown date";
+    return (typeof time === "string" && DATE_PATTERN.exec(time)?.[0]) || "an unknown date";
   } catch {
     return "an unknown date";
   }
