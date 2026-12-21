@@ -1,5 +1,11 @@
 # @sjohansson/astro-umami
 
+## 0.1.5
+
+### Patch Changes
+
+- 69518b5: Update the bundled Umami tracker to upstream as of 2026-12-19.
+
 ## 0.1.4
 
 ### Patch Changes
