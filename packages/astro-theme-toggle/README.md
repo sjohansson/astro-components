@@ -300,11 +300,11 @@ import { ThemePreview } from '@sjohansson/astro-theme-toggle';
 
 #### Props
 
-| Prop     | Type                 | Description                 | Default        |
-| -------- | -------------------- | --------------------------- | -------------- |
-| `class`  | `string`             | Optional CSS classes        | `""`           |
-| `theme`  | `"all" \| ThemeMode` | Theme(s) to display         | `"all"`        |
-| `themes` | `ThemeConfig[]`      | Custom theme configurations | Default themes |
+| Prop     | Type              | Description                 | Default        |
+| -------- | ----------------- | --------------------------- | -------------- |
+| `class`  | `string`          | Optional CSS classes        | `""`           |
+| `theme`  | `"all" \| string` | Theme id(s) to display      | `"all"`        |
+| `themes` | `ThemeConfig[]`   | Custom theme configurations | Default themes |
 ## API
 
 ### Integration Options
@@ -488,7 +488,7 @@ const customThemes: ThemeConfig[] = [
 The package exports TypeScript types for full type safety:
 
 ```typescript
-import type { ThemeMode, ThemeConfig, ThemeControllerProps, ColorToken } from "@sjohansson/astro-theme-toggle";
+import type { ThemeConfig, ThemeColors, ThemeControllerProps } from "@sjohansson/astro-theme-toggle";
 ```
 
 ## Accessibility

@@ -2,6 +2,14 @@ import { clearThemeColors, defaultThemes, groupByFamily, resolveAxes, resolveThe
 import type { ThemeApplyMode, ThemeAxis, ThemeConfig, ThemeFamily, ThemePreset } from "../types";
 import { SSRSafeHTMLElement } from "./ssr-base";
 
+/** The explicit label position, or the default for the panel direction: below when horizontal, right when vertical. */
+function effectiveLabelPosition(labelPos: string, direction: string): string {
+  if (labelPos === "above" || labelPos === "below" || labelPos === "left" || labelPos === "right") {
+    return labelPos;
+  }
+  return direction === "horizontal" ? "below" : "right";
+}
+
 /** Return `value` when it is one of `allowed`, else `fallback`. */
 function oneOf<T extends string>(value: string | null | undefined, allowed: readonly T[], fallback: T): T {
   return value != null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
@@ -536,7 +544,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         side = panelRect.height <= roomEnd || roomEnd >= roomStart ? "end" : "start";
       }
     }
-    inner.setAttribute("data-side", side);
+    inner.dataset["side"] = side;
   }
 
   private closePanel(): void {
@@ -564,30 +572,22 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     // option row free to grow horizontally without sections fighting for width.
     const effectiveSections = sectionsDir === "horizontal" || sectionsDir === "vertical" ? sectionsDir : "vertical";
 
-    const labelPos = this.labelPosition;
-    let effectiveLabelPos: string;
-    if (labelPos === "above" || labelPos === "below" || labelPos === "left" || labelPos === "right") {
-      effectiveLabelPos = labelPos;
-    } else {
-      effectiveLabelPos = effective === "horizontal" ? "below" : "right";
-    }
+    const effectiveLabelPos = effectiveLabelPosition(this.labelPosition, effective);
 
     const explicitSide = this.expandSide;
     const initialSide = explicitSide === "start" ? "start" : "end";
 
     const inner = this.querySelector<HTMLElement>(".theme-controller-inner");
     if (inner) {
-      inner.setAttribute("data-direction", effective);
-      inner.setAttribute("data-sections-direction", effectiveSections);
-      inner.setAttribute("data-label-position", effectiveLabelPos);
+      inner.dataset["direction"] = effective;
+      inner.dataset["sectionsDirection"] = effectiveSections;
+      inner.dataset["labelPosition"] = effectiveLabelPos;
       // Set a baseline side; auto-detection runs again when the panel opens.
-      if (!inner.hasAttribute("data-side")) {
-        inner.setAttribute("data-side", initialSide);
-      }
+      inner.dataset["side"] ??= initialSide;
       if (this.showLabels) {
-        inner.setAttribute("data-show-labels", "");
+        inner.dataset["showLabels"] = "";
       } else {
-        inner.removeAttribute("data-show-labels");
+        delete inner.dataset["showLabels"];
       }
     }
   }
