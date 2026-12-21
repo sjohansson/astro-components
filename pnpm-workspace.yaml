@@ -31,6 +31,3 @@ minimumReleaseAgeExclude:
 permissions:
   tsdown:
     skills: true
-skills:
-  dirs:
-    - .github/skills
