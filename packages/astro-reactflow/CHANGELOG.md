@@ -1,5 +1,11 @@
 # @sjohansson/astro-reactflow
 
+## 0.6.1
+
+### Patch Changes
+
+- 9bc4383: Focus mode no longer plays its zoom-in animation when the visitor prefers reduced motion.
+
 ## 0.6.0
 
 ### Minor Changes

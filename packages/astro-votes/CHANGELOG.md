@@ -1,5 +1,11 @@
 # @sjohansson/astro-votes
 
+## 0.1.5
+
+### Patch Changes
+
+- c4eee30: `astro-votes-sync` now refuses an `--out` path outside the current folder, and sorts items with an explicit compare function.
+
 ## 0.1.4
 
 ### Patch Changes
