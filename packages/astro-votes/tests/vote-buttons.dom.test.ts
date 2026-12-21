@@ -21,6 +21,9 @@ const count = (el: HTMLElement, side: "up" | "down") => el.querySelector(`[data-
 let sent: VoteSend[];
 
 beforeAll(() => {
+  // Node 22+ exposes an experimental global `localStorage` that is undefined without `--localstorage-file` and
+  // shadows happy-dom's. Install a happy-dom Storage so the bare global works and `Storage.prototype` spies apply.
+  Object.defineProperty(globalThis, "localStorage", { value: new Storage(), configurable: true, writable: true });
   registerVoteButtons();
 });
 
