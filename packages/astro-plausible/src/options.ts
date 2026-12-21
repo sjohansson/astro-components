@@ -81,6 +81,22 @@ function fail(message: string): never {
   throw new Error(`[@sjohansson/astro-plausible] ${message}`);
 }
 
+function isFileDownloads(value: unknown): value is PlausibleOptions["fileDownloads"] {
+  if (typeof value === "boolean") return true;
+  return (
+    typeof value === "object" && value !== null && Array.isArray((value as { fileExtensions?: unknown }).fileExtensions)
+  );
+}
+
+function isCustomProperties(value: unknown): value is PlausibleOptions["customProperties"] {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => ["string", "number", "boolean"].includes(typeof v))
+  );
+}
+
 /** Validates the options and returns the config for the tracker's `init()`. Only keys that were set are included. */
 export function plausibleConfig(options: PlausibleOptions): PlausibleConfig {
   if (typeof options?.domain !== "string" || options.domain.length > 253 || !DOMAIN_PATTERN.test(options.domain)) {
@@ -98,20 +114,14 @@ export function plausibleConfig(options: PlausibleOptions): PlausibleConfig {
     config[key] = value;
   }
   if (options.fileDownloads !== undefined) {
-    const value = options.fileDownloads;
-    const custom = typeof value === "object" && value !== null && Array.isArray(value.fileExtensions);
-    if (typeof value !== "boolean" && !custom) fail("fileDownloads must be a boolean or { fileExtensions: [...] }.");
-    config.fileDownloads = value;
+    if (!isFileDownloads(options.fileDownloads)) fail("fileDownloads must be a boolean or { fileExtensions: [...] }.");
+    config.fileDownloads = options.fileDownloads;
   }
   if (options.customProperties !== undefined) {
-    const value = options.customProperties;
-    const plain =
-      typeof value === "object" &&
-      value !== null &&
-      !Array.isArray(value) &&
-      Object.values(value).every((v) => ["string", "number", "boolean"].includes(typeof v));
-    if (!plain) fail("customProperties must be an object of strings, numbers and booleans.");
-    config.customProperties = value;
+    if (!isCustomProperties(options.customProperties)) {
+      fail("customProperties must be an object of strings, numbers and booleans.");
+    }
+    config.customProperties = options.customProperties;
   }
   return config;
 }
