@@ -44,7 +44,7 @@ export function fold(rows: Iterable<ValueRow>): Record<string, VoteCounts> {
   }
 
   const items: Record<string, VoteCounts> = {};
-  for (const item of [...tallies.keys()].sort()) {
+  for (const item of [...tallies.keys()].sort((a, b) => a.localeCompare(b, "en"))) {
     const t = tallies.get(item) as Record<VoteOp, number>;
     const up = Math.max(0, t.up - t["up-undo"]);
     const down = Math.max(0, t.down - t["down-undo"]);
@@ -85,13 +85,13 @@ export async function writeVoteData(path: string, data: VoteData): Promise<void>
 
 function parseRows(body: unknown): ValueRow[] {
   if (!Array.isArray(body)) {
-    throw new Error(`Unexpected Umami response, expected an array: ${JSON.stringify(body).slice(0, 200)}`);
+    throw new TypeError(`Unexpected Umami response, expected an array: ${JSON.stringify(body).slice(0, 200)}`);
   }
   return body.map((row: unknown) => {
     const { value, total } = (row ?? {}) as { value?: unknown; total?: unknown };
     const count = Number(total);
     if (typeof value !== "string" || !Number.isFinite(count)) {
-      throw new Error(`Unexpected Umami row: ${JSON.stringify(row).slice(0, 200)}`);
+      throw new TypeError(`Unexpected Umami row: ${JSON.stringify(row).slice(0, 200)}`);
     }
     return { value, total: count };
   });

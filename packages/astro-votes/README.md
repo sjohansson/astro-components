@@ -123,7 +123,7 @@ CLI options:
 --event <name>     Event name, default "vote"
 --property <name>  Event property, default "vote"
 --since <date>     Count votes from this date, default 2020-01-01
---out <path>       Output file, default src/data/votes.json
+--out <path>       Output file inside the current folder, default src/data/votes.json
 --dry-run          Print the result instead of writing it
 ```
 

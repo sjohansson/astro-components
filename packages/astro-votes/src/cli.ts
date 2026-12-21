@@ -4,6 +4,7 @@
  * Reads the API key from UMAMI_API_KEY only, so it never shows up in a
  * command line or CI log.
  */
+import { resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { buildVoteData, fetchUmamiValues, fold, readVoteData, sameItems, writeVoteData } from "./sync";
 import { DEFAULT_EVENT_NAME, DEFAULT_PROPERTY_NAME } from "./wire";
@@ -19,7 +20,7 @@ Options:
   --event <name>     Event name, default "${DEFAULT_EVENT_NAME}"
   --property <name>  Event property, default "${DEFAULT_PROPERTY_NAME}"
   --since <date>     Count votes from this date, default 2020-01-01
-  --out <path>       Output file, default src/data/votes.json
+  --out <path>       Output file inside the current folder, default src/data/votes.json
   --dry-run          Print the result instead of writing it
   -h, --help         Show this help
 
@@ -30,6 +31,19 @@ Environment:
 export interface CliContext {
   fetch?: typeof globalThis.fetch;
   now?: Date;
+  /** Folder that --out must stay inside. Defaults to the current working directory. */
+  cwd?: string;
+}
+
+/**
+ * Resolves --out against the working folder and refuses a path that leaves it,
+ * so a mistyped or generated argument cannot overwrite files elsewhere.
+ */
+export function resolveOutPath(out: string, cwd: string): string | null {
+  const root = resolve(cwd);
+  const target = resolve(root, out);
+  const prefix = root.endsWith(sep) ? root : root + sep;
+  return target.startsWith(prefix) ? target : null;
 }
 
 export async function main(
@@ -59,12 +73,14 @@ export async function main(
   const apiKey = env["UMAMI_API_KEY"];
   const websiteId = values.website ?? env["UMAMI_WEBSITE_ID"];
   const apiUrl = values["api-url"] ?? env["UMAMI_API_URL"] ?? "https://api.umami.is/v1";
-  const out = values.out ?? "src/data/votes.json";
+  const outArg = values.out ?? "src/data/votes.json";
   const startAt = Date.parse(values.since ?? "2020-01-01");
 
   if (!apiKey) return fail("UMAMI_API_KEY is not set.");
   if (!websiteId) return fail("No website id. Pass --website or set UMAMI_WEBSITE_ID.");
   if (Number.isNaN(startAt)) return fail(`--since is not a date: ${values.since}`);
+  const out = resolveOutPath(outArg, context.cwd ?? process.cwd());
+  if (!out) return fail(`--out must be a file inside the current folder: ${outArg}`);
 
   const now = context.now ?? new Date();
   const rows = await fetchUmamiValues({
