@@ -49,7 +49,7 @@ export interface ScaffoldFile {
 export function parseRules(specs: string[]): Record<string, RelayRule> {
   const events: Record<string, RelayRule> = {};
   for (const spec of specs) {
-    const match = spec.match(RULE_PATTERN);
+    const match = RULE_PATTERN.exec(spec);
     if (!match) throw new Error(`--rule must look like <event>:<property>=<regex>, got "${spec}"`);
     const [, event = "", property = "", pattern = ""] = match;
     try {
@@ -126,6 +126,58 @@ async function packageVersion(): Promise<string> {
   }
 }
 
+/** The options that shape the relay config. */
+interface ConfigValues {
+  "website-id"?: string[] | undefined;
+  upstream?: string | undefined;
+  rule?: string[] | undefined;
+  "max-body"?: string | undefined;
+}
+
+/** Reads --max-body. Undefined when it is not given, null when it is not a positive whole number. */
+function parseMaxBody(raw: string | undefined): number | undefined | null {
+  if (raw === undefined) return undefined;
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/** Builds the relay config from the options, or returns the message to fail with. */
+function relayConfig(values: ConfigValues, env: Record<string, string | undefined>): RelayOptions | string {
+  const websiteIds = values["website-id"] ?? (env["UMAMI_WEBSITE_ID"] ? [env["UMAMI_WEBSITE_ID"]] : []);
+  if (websiteIds.length === 0) return "No website id. Pass --website-id or set UMAMI_WEBSITE_ID.";
+
+  const maxBodyLength = parseMaxBody(values["max-body"]);
+  if (maxBodyLength === null) return `--max-body must be a positive whole number, got "${values["max-body"]}".`;
+
+  let events: Record<string, RelayRule>;
+  try {
+    events = parseRules(values.rule ?? []);
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  return {
+    websiteId: websiteIds.length === 1 ? (websiteIds[0] as string) : websiteIds,
+    ...(values.upstream ? { upstream: values.upstream } : {}),
+    ...(maxBodyLength ? { maxBodyLength } : {}),
+    ...(Object.keys(events).length > 0 ? { events } : {}),
+  };
+}
+
+/** Writes the files, keeping the ones marked keepExisting that are already there. */
+async function writeFiles(files: ScaffoldFile[]): Promise<void> {
+  for (const file of files) {
+    const present = await exists(file.path);
+    if (present && file.keepExisting) {
+      process.stdout.write(`kept     ${file.path}\n`);
+      continue;
+    }
+    await mkdir(join(file.path, ".."), { recursive: true });
+    await writeFile(file.path, file.content);
+    process.stdout.write(`${present ? "updated" : "created"}  ${file.path}\n`);
+  }
+}
+
 export async function main(
   argv: string[],
   env: Record<string, string | undefined>,
@@ -155,27 +207,8 @@ export async function main(
   const target = values.target ?? "swa";
   if (target !== "swa") return fail(`Unknown target "${target}". Only "swa" exists.`);
 
-  const websiteIds = values["website-id"] ?? (env["UMAMI_WEBSITE_ID"] ? [env["UMAMI_WEBSITE_ID"]] : []);
-  if (websiteIds.length === 0) return fail("No website id. Pass --website-id or set UMAMI_WEBSITE_ID.");
-
-  const maxBodyLength = values["max-body"] === undefined ? undefined : Number(values["max-body"]);
-  if (maxBodyLength !== undefined && !(Number.isInteger(maxBodyLength) && maxBodyLength > 0)) {
-    return fail(`--max-body must be a positive whole number, got "${values["max-body"]}".`);
-  }
-
-  let events: Record<string, RelayRule>;
-  try {
-    events = parseRules(values.rule ?? []);
-  } catch (error) {
-    return fail(error instanceof Error ? error.message : String(error));
-  }
-
-  const config: RelayOptions = {
-    websiteId: websiteIds.length === 1 ? (websiteIds[0] as string) : websiteIds,
-    ...(values.upstream ? { upstream: values.upstream } : {}),
-    ...(maxBodyLength ? { maxBodyLength } : {}),
-    ...(Object.keys(events).length > 0 ? { events } : {}),
-  };
+  const config = relayConfig(values, env);
+  if (typeof config === "string") return fail(config);
 
   const templateDir = context.templateDir ?? new URL("./templates/", import.meta.url);
   const template = await readFile(new URL("swa.mjs", templateDir), "utf8");
@@ -184,20 +217,11 @@ export async function main(
     now: context.now ?? new Date(),
   });
 
-  for (const file of files) {
-    if (values["dry-run"]) {
-      process.stdout.write(`--- ${file.path}\n${file.content}\n`);
-      continue;
-    }
-    const present = await exists(file.path);
-    if (present && file.keepExisting) {
-      process.stdout.write(`kept     ${file.path}\n`);
-      continue;
-    }
-    await mkdir(join(file.path, ".."), { recursive: true });
-    await writeFile(file.path, file.content);
-    process.stdout.write(`${present ? "updated" : "created"}  ${file.path}\n`);
+  if (values["dry-run"]) {
+    for (const file of files) process.stdout.write(`--- ${file.path}\n${file.content}\n`);
+    return 0;
   }
+  await writeFiles(files);
   return 0;
 }
 

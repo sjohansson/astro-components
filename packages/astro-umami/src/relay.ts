@@ -95,9 +95,9 @@ export function clientIp(headers: RelayHeaders, names: readonly string[] = DEFAU
   for (const name of names) {
     const raw = header(headers, name)?.split(",")[0]?.trim();
     if (!raw) continue;
-    const bracketed = raw.match(/^\[(.+)\]:\d+$/);
+    const bracketed = /^\[(.+)\]:\d+$/.exec(raw);
     if (bracketed) return bracketed[1];
-    const ipv4WithPort = raw.match(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/);
+    const ipv4WithPort = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(raw);
     return ipv4WithPort ? ipv4WithPort[1] : raw;
   }
   return undefined;
