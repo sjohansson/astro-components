@@ -45,7 +45,7 @@ describe("main", () => {
   });
 
   function run(argv: string[], env: Record<string, string> = { UMAMI_API_KEY: "key" }) {
-    return main(argv, env, { fetch, now: NOW });
+    return main(argv, env, { fetch, now: NOW, cwd: dir });
   }
 
   it("writes the folded totals, then leaves an unchanged file alone", async () => {
@@ -58,7 +58,7 @@ describe("main", () => {
     expect(stdout).toContain(`Wrote votes for 2 item(s) to ${out}`);
 
     const before = (await stat(out)).mtimeMs;
-    expect(await main(["--website", "site", "--out", out], { UMAMI_API_KEY: "key" }, { fetch })).toBe(0);
+    expect(await main(["--website", "site", "--out", out], { UMAMI_API_KEY: "key" }, { fetch, cwd: dir })).toBe(0);
     expect(stdout).toContain("No vote changes");
     expect(await readFile(out, "utf8")).toBe(written);
     expect((await stat(out)).mtimeMs).toBe(before);
@@ -104,6 +104,20 @@ describe("main", () => {
     expect(await run(["--website", "site", "--since", "someday"])).toBe(1);
     expect(stderr).toContain("--since is not a date: someday");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses an output path outside the working folder", async () => {
+    for (const outside of ["../votes.json", join(tmpdir(), "elsewhere.json"), "."]) {
+      stderr = "";
+      expect(await run(["--website", "site", "--out", outside])).toBe(1);
+      expect(stderr).toContain("--out must be a file inside the current folder");
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("resolves a relative output path against the working folder", async () => {
+    expect(await run(["--website", "site", "--out", "data/votes.json"])).toBe(0);
+    expect(JSON.parse(await readFile(out, "utf8")).items).toEqual({ a: { up: 2, down: 0 }, b: { up: 0, down: 2 } });
   });
 
   it("rejects when Umami fails, for the bin to report", async () => {
