@@ -1,5 +1,13 @@
 import { clearThemeColors, defaultThemes, groupByFamily, resolveAxes, resolveTheme } from "../theme-config";
-import type { ThemeApplyMode, ThemeAxis, ThemeConfig, ThemeFamily, ThemePreset } from "../types";
+import type {
+  ThemeApplyMode,
+  ThemeAxis,
+  ThemeConfig,
+  ThemeContrast,
+  ThemeFamily,
+  ThemePreset,
+  ThemeScheme,
+} from "../types";
 import { SSRSafeHTMLElement } from "./ssr-base";
 
 /** The explicit label position, or the default for the panel direction: below when horizontal, right when vertical. */
@@ -9,6 +17,11 @@ function effectiveLabelPosition(labelPos: string, direction: string): string {
   }
   return direction === "horizontal" ? "below" : "right";
 }
+
+/** A scheme choice: follow the OS, or a fixed scheme. */
+type SchemeSetting = "system" | ThemeScheme;
+/** A contrast choice: follow the OS, or a fixed contrast. */
+type ContrastSetting = "system" | ThemeContrast;
 
 /** Return `value` when it is one of `allowed`, else `fallback`. */
 function oneOf<T extends string>(value: string | null | undefined, allowed: readonly T[], fallback: T): T {
@@ -79,8 +92,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private currentFamily = "";
   // Three independent selection axes. "system" follows the OS where a signal
   // exists (scheme, contrast); color-vision has no OS signal so it is explicit.
-  private currentScheme: "system" | "light" | "dark" = "system";
-  private currentContrast: "system" | "normal" | "more" = "system";
+  private currentScheme: SchemeSetting = "system";
+  private currentContrast: ContrastSetting = "system";
   private currentVariation = "normal";
   private resizeTimer: ReturnType<typeof setTimeout> | undefined;
   /** Media queries we hold `change` listeners on, kept so they can be released. */
@@ -258,7 +271,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     }
     // Family
     this.currentFamily = localStorage.getItem("theme-family") || this.families[0]?.id || "default";
-    if (!this.families.find((f) => f.id === this.currentFamily)) {
+    if (!this.families.some((f) => f.id === this.currentFamily)) {
       this.currentFamily = this.families[0]?.id || "default";
     }
     // Axes — validate against allow-lists; any stale legacy value resets.
@@ -682,13 +695,13 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     this.initSwatches();
   }
 
-  private handleOutsideClick = (e: Event): void => {
+  private readonly handleOutsideClick = (e: Event): void => {
     if (!this.contains(e.target as Node)) {
       this.closePanel();
     }
   };
 
-  private handleResize = (): void => {
+  private readonly handleResize = (): void => {
     clearTimeout(this.resizeTimer);
     this.resizeTimer = setTimeout(() => {
       this.applyDirection();
@@ -698,14 +711,14 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     }, 100);
   };
 
-  private handleSystemChange = (): void => {
+  private readonly handleSystemChange = (): void => {
     // Re-apply when either system-aware axis is following the OS.
     if (this.currentScheme === "system" || this.currentContrast === "system") {
       this.applyCurrentSelection();
     }
   };
 
-  private reinit = (): void => {
+  private readonly reinit = (): void => {
     this.restorePreferences();
     this.applyCurrentSelection();
   };
@@ -739,7 +752,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       : `<path d="M17 12.5A7.5 7.5 0 1 1 7.5 3a6 6 0 0 0 9.5 9.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
   }
 
-  private contrastIconSvg(value: "system" | "normal" | "more"): string {
+  private contrastIconSvg(value: ContrastSetting): string {
     if (value === "system") {
       return this.systemIconSvg();
     }
@@ -874,13 +887,13 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   }
 
   /** Set the scheme axis: 'system' | 'light' | 'dark'. */
-  setScheme(scheme: "system" | "light" | "dark"): void {
+  setScheme(scheme: SchemeSetting): void {
     this.currentScheme = scheme;
     this.applyCurrentSelection();
   }
 
   /** Set the contrast axis: 'system' | 'normal' | 'more'. */
-  setContrast(contrast: "system" | "normal" | "more"): void {
+  setContrast(contrast: ContrastSetting): void {
     this.currentContrast = contrast;
     this.applyCurrentSelection();
   }
@@ -903,7 +916,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       this.currentVariation = "normal";
     } else {
       const parts = variant.split("-");
-      const scheme = parts[parts.length - 1];
+      const scheme = parts.at(-1);
       if (scheme === "light" || scheme === "dark") {
         this.currentScheme = scheme;
       }

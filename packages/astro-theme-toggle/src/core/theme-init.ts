@@ -27,6 +27,22 @@
  * initTheme();
  * ```
  */
+/**
+ * Resolved value for an axis: the OS preference when the axis follows the system,
+ * otherwise the resolved value a component stored earlier.
+ */
+function axisValue(followsSystem: boolean, query: string, matched: string, unmatched: string, storedKey: string) {
+  if (!followsSystem) return localStorage.getItem(storedKey);
+  return window.matchMedia(query).matches ? matched : unmatched;
+}
+
+/** Sets each attribute that has a value. */
+function setAttributes(root: HTMLElement, attributes: [string, string | null][]): void {
+  for (const [name, value] of attributes) {
+    if (value) root.setAttribute(name, value);
+  }
+}
+
 export function initTheme(): void {
   try {
     const root = document.documentElement;
@@ -45,36 +61,29 @@ export function initTheme(): void {
       // Scheme & contrast each follow the OS when their axis is "system";
       // otherwise replay the stored resolved value. Variation has no OS signal,
       // so it is always replayed as stored.
-      const scheme =
-        mode === "system"
-          ? window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light"
-          : localStorage.getItem("theme-resolved-scheme");
-      const rawContrast = localStorage.getItem("theme-contrast") || "system";
-      const contrast =
-        rawContrast === "system"
-          ? window.matchMedia("(prefers-contrast: more)").matches
-            ? "more"
-            : "normal"
-          : localStorage.getItem("theme-resolved-contrast");
+      const scheme = axisValue(
+        mode === "system",
+        "(prefers-color-scheme: dark)",
+        "dark",
+        "light",
+        "theme-resolved-scheme",
+      );
+      const contrast = axisValue(
+        (localStorage.getItem("theme-contrast") || "system") === "system",
+        "(prefers-contrast: more)",
+        "more",
+        "normal",
+        "theme-resolved-contrast",
+      );
       const variation = localStorage.getItem("theme-resolved-variation");
-      if (id) {
-        root.setAttribute(base, id);
-      }
+      setAttributes(root, [[base, id]]);
       if (localStorage.getItem("theme-attr-companions") !== "0") {
-        if (family) {
-          root.setAttribute(`${base}-family`, family);
-        }
-        if (scheme) {
-          root.setAttribute(`${base}-scheme`, scheme);
-        }
-        if (contrast) {
-          root.setAttribute(`${base}-contrast`, contrast);
-        }
-        if (variation) {
-          root.setAttribute(`${base}-variation`, variation);
-        }
+        setAttributes(root, [
+          [`${base}-family`, family],
+          [`${base}-scheme`, scheme],
+          [`${base}-contrast`, contrast],
+          [`${base}-variation`, variation],
+        ]);
       }
     }
   } catch {
@@ -83,18 +92,18 @@ export function initTheme(): void {
 }
 
 const INLINE_SCRIPT_ESCAPE_MAP: Record<string, string> = {
-  "<": "\\u003C",
-  ">": "\\u003E",
-  "/": "\\u002F",
-  "\\": "\\\\",
-  "\b": "\\b",
-  "\f": "\\f",
-  "\n": "\\n",
-  "\r": "\\r",
-  "\t": "\\t",
-  "\0": "\\0",
-  "\u2028": "\\u2028",
-  "\u2029": "\\u2029",
+  "<": String.raw`\u003C`,
+  ">": String.raw`\u003E`,
+  "/": String.raw`\u002F`,
+  "\\": String.raw`\\`,
+  "\b": String.raw`\b`,
+  "\f": String.raw`\f`,
+  "\n": String.raw`\n`,
+  "\r": String.raw`\r`,
+  "\t": String.raw`\t`,
+  "\0": String.raw`\0`,
+  "\u2028": String.raw`\u2028`,
+  "\u2029": String.raw`\u2029`,
 };
 
 function escapeUnsafeForInlineScript(value: string): string {
