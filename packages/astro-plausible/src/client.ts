@@ -2,11 +2,11 @@
  * Browser side. Starts the official Plausible tracker (the `@plausible-analytics/tracker` package, bundled into the
  * site) pointed at the relay on your own domain.
  */
-import { init, type PlausibleConfig, track } from "@plausible-analytics/tracker";
+import { init, type PlausibleConfig } from "@plausible-analytics/tracker";
 import { type PlausibleOptions, plausibleConfig } from "./options";
 
 export type { CustomProperties, PlausibleEventOptions, PlausibleRequestPayload } from "@plausible-analytics/tracker";
-export { track };
+export { track } from "@plausible-analytics/tracker";
 
 export interface PlausibleClientOptions extends Omit<PlausibleOptions, "customProperties"> {
   /** Custom properties for every event, or a function of the event name that returns them. */
