@@ -2,6 +2,11 @@ import { defaultThemes, filterThemesByPreset, groupByFamily } from "../theme-con
 import type { ThemeConfig, ThemePreset } from "../types";
 import { SSRSafeHTMLElement } from "./ssr-base";
 
+/** "1 variant", "3 variants". */
+function variantCount(count: number): string {
+  return count === 1 ? "1 variant" : `${count} variants`;
+}
+
 /**
  * <theme-preview> — Renders a color palette grid for all theme tokens.
  *
@@ -72,11 +77,7 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
   }
 
   private renderThemeCard(config: ThemeConfig, showFamily: boolean): string {
-    const title = showFamily
-      ? config.label
-      : config.familyLabel
-        ? `${config.familyLabel} — ${config.label}`
-        : config.label;
+    const title = !showFamily && config.familyLabel ? `${config.familyLabel} — ${config.label}` : config.label;
 
     return `
       <div class="tp-theme-card">
@@ -133,7 +134,7 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
             showFamilyHeaders
               ? `<div class="tp-family-header">
                   <h3 class="tp-family-name">${fam.label}</h3>
-                  <span class="tp-family-count">${fam.variants.length} variant${fam.variants.length !== 1 ? "s" : ""}</span>
+                  <span class="tp-family-count">${variantCount(fam.variants.length)}</span>
                 </div>`
               : ""
           }
