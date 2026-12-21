@@ -15,7 +15,7 @@ const INSTALLED = new URL(`../node_modules/${PACKAGE}/`, import.meta.url);
 const REGISTRY_URL = `https://registry.npmjs.org/${PACKAGE.replaceAll("/", "%2F")}`;
 const check = process.argv.includes("--check");
 // Registry answers must match these before they are logged.
-const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const RELEASE_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/;
 const RANGE_PATTERN = /^[~^]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
 
@@ -34,12 +34,16 @@ async function installedVersion() {
   return JSON.parse(await readFile(new URL("package.json", INSTALLED), "utf8")).version;
 }
 
-/** The newest version on npm, or undefined when the registry does not give a valid version. */
+/**
+ * The newest release on npm, or undefined when the registry does not give a plain x.y.z version. The version is
+ * rebuilt from its numbers, so no text from the registry reaches the log.
+ */
 async function latestVersion() {
   const res = await fetch(REGISTRY_URL, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`Could not read ${PACKAGE} from npm: HTTP ${res.status}`);
   const tag = (await res.json())["dist-tags"]?.latest;
-  return typeof tag === "string" ? VERSION_PATTERN.exec(tag)?.[0] : undefined;
+  const match = typeof tag === "string" && RELEASE_PATTERN.exec(tag);
+  return match ? match.slice(1, 4).map(Number).join(".") : undefined;
 }
 
 /** The minimum version declared in package.json's dependency range. */

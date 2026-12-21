@@ -256,7 +256,7 @@ export interface ThemeControllerProps {
 /**
  * @deprecated Use `ThemeConfig['id']` (open string) instead. Kept for migration.
  */
-export type ThemeMode = string;
+export type ThemeMode = ThemeConfig["id"];
 
 /**
  * @deprecated Use `ThemeColors` instead.
