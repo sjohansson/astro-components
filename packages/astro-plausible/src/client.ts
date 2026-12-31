@@ -2,11 +2,15 @@
  * Browser side. Starts the official Plausible tracker (the `@plausible-analytics/tracker` package, bundled into the
  * site) pointed at the relay on your own domain.
  */
-import { init, type PlausibleConfig } from "@plausible-analytics/tracker";
+import {
+  init,
+  type PlausibleConfig,
+  type PlausibleEventOptions,
+  track as trackerTrack,
+} from "@plausible-analytics/tracker";
 import { type PlausibleOptions, plausibleConfig } from "./options";
 
 export type { CustomProperties, PlausibleEventOptions, PlausibleRequestPayload } from "@plausible-analytics/tracker";
-export { track } from "@plausible-analytics/tracker";
 
 export interface PlausibleClientOptions extends Omit<PlausibleOptions, "customProperties"> {
   /** Custom properties for every event, or a function of the event name that returns them. */
@@ -32,4 +36,18 @@ export function startPlausible(options: PlausibleClientOptions): void {
   if (typeof customProperties === "function") config.customProperties = customProperties;
   if (transformRequest) config.transformRequest = transformRequest;
   init(config);
+}
+
+/**
+ * Tracks an event. Before `startPlausible` has run, as in `astro dev` where the integration leaves the tracker out,
+ * the event is ignored the way the tracker ignores others: a console warning, and `callback` without a result. The
+ * tracker's own `track` throws there.
+ */
+export function track(eventName: string, options: PlausibleEventOptions = {}): void {
+  if (started) {
+    trackerTrack(eventName, options);
+    return;
+  }
+  console.warn(`[@sjohansson/astro-plausible] Ignoring event "${eventName}": the tracker is not started.`);
+  options.callback?.();
 }

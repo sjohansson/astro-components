@@ -196,6 +196,10 @@ The integration leaves the tracker out of `astro dev`, and the tracker ignores l
 `captureOnLocalhost` is set. To test the whole chain locally, set both and run the site through something that
 serves the relay too, such as the Static Web Apps CLI.
 
+Code that calls `track` from `@sjohansson/astro-plausible/client` needs no check for this. Until the tracker has
+started, `track` logs a console warning and ignores the event; it is not sent later. `window.plausible` does not exist
+until then, so call it as `window.plausible?.("signup")`.
+
 ## Keeping the tracker current
 
 The tracker is a normal dependency on `@plausible-analytics/tracker`, so nothing is vendored. A daily workflow in the
