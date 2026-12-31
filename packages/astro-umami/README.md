@@ -29,19 +29,35 @@ export default defineConfig({
 });
 ```
 
-It adds one script to every page that starts the tracker. Options:
+It adds one script to every page that starts the tracker. Apart from `enabled`, the options are the `data-*`
+attributes of the [Umami script tag](https://umami.is/docs/tracker-configuration) in camelCase, and every attribute
+has one:
 
-| Option          | Default | Notes                                                                           |
-| --------------- | ------- | ------------------------------------------------------------------------------- |
-| `websiteId`     |         | Required. The website id from the Umami dashboard.                              |
-| `hostUrl`       | `"/"`   | The tracker posts to `<hostUrl>/api/send`. `/` is the relay on your own domain. |
-| `enabled`       |         | Defaults to on for `astro build` and off for `astro dev`.                       |
-| `autoTrack`     | `true`  | Track pageviews and `data-umami-event` clicks automatically.                    |
-| `domains`       |         | Only track on these hostnames.                                                  |
-| `excludeSearch` | `false` | Leave the query string out of tracked URLs.                                     |
-| `excludeHash`   | `false` | Leave the hash out of tracked URLs.                                             |
-| `doNotTrack`    | `false` | Respect the browser's Do Not Track setting.                                     |
-| `tag`           |         | A tag sent with every event.                                                    |
+| Option             | Default        | Notes                                                                            |
+| ------------------ | -------------- | -------------------------------------------------------------------------------- |
+| `websiteId`        |                | Required. The website id from the Umami dashboard.                               |
+| `hostUrl`          | `"/"`          | The tracker posts to `<hostUrl>/api/send`. `/` is the relay on your own domain.  |
+| `enabled`          |                | Defaults to on for `astro build` and off for `astro dev`.                        |
+| `autoTrack`        | `true`         | Pageviews, `data-umami-event` clicks and `performance`. `false` leaves the API.  |
+| `autoPageview`     | `true`         | `false` stops automatic pageviews only, for sites that send their own.           |
+| `domains`          |                | Only track on these hostnames.                                                   |
+| `excludeSearch`    | `false`        | Leave the query string out of tracked URLs.                                      |
+| `excludeHash`      | `false`        | Leave the hash out of tracked URLs.                                              |
+| `doNotTrack`       | `false`        | Respect the browser's Do Not Track setting.                                      |
+| `tag`              |                | A tag sent with every event.                                                     |
+| `distinctId`       |                | Identifies the visitor from the first request. At most 50 characters.            |
+| `salt`             |                | Added to the session salt; changing it starts new sessions.                      |
+| `saltRotation`     |                | `hourly`, `daily`, `weekly` or `monthly`: new sessions on that schedule, in UTC. |
+| `performance`      | `false`        | Collect Core Web Vitals. Needs `autoTrack`.                                      |
+| `errors`           | `false`        | Report uncaught errors and enable `captureException()`. See [Errors](#errors).   |
+| `release`          |                | Release or version reported with errors. At most 100 characters.                 |
+| `environment`      | `"production"` | Environment reported with errors. At most 50 characters.                         |
+| `fetchCredentials` | `"omit"`       | `"include"` sends cookies with the tracker's requests.                           |
+| `beforeSend`       |                | Name of a function on `window` to call before each event. See [Hooks](#hooks).   |
+
+`salt` and `saltRotation` need `ENABLE_CLIENT_SALT` on a self-hosted Umami. `saltRotation` is ignored when `salt` is
+set. The integration writes the same options into every page, so `distinctId` there is one value for all visitors;
+for a per-visitor id, call `getUmami()?.identify()` or [start the tracker yourself](#without-the-integration).
 
 ### 2. Add the relay
 
@@ -165,9 +181,52 @@ import { getUmami } from "@sjohansson/astro-umami/client";
 getUmami()?.track("signup", { plan: "pro" });
 ```
 
+To keep your own visits out of the numbers, run `localStorage.setItem("umami.disabled", "1")` in the browser
+console on your site.
+
+### Hooks
+
+A `beforeSend` hook sees every event before it is sent, as `(type, payload)`. It returns the payload to send, or a
+falsy value to drop the event. The integration's options are written into the page as JSON, so there it takes the
+name of a function on `window`. Define the function in a script that runs before the first event, such as an inline
+script in the head:
+
+```js
+// astro.config.mjs
+umami({ websiteId: "930ef364-ec51-4ca5-b5af-2b09ca6a0a21", beforeSend: "umamiBeforeSend" });
+```
+
+```html
+<script is:inline>
+  window.umamiBeforeSend = (type, payload) => (payload.url?.startsWith("/admin") ? null : payload);
+</script>
+```
+
+`type` is `event`, `identify`, `performance` or `error`.
+
+### Errors
+
+With `errors: true` the tracker reports uncaught exceptions and unhandled promise rejections, tagged with `release`
+and `environment`. Errors you catch yourself go through `captureException()`:
+
+```ts
+import { getUmami } from "@sjohansson/astro-umami/client";
+
+try {
+  await checkout();
+} catch (error) {
+  getUmami()?.captureException(error, { tags: { area: "checkout" } });
+}
+```
+
+An error report carries the stack trace and can be up to 48000 bytes. The relay accepts 16384 by default and
+rejects anything larger, so raise its limit with `errors`: `maxBodyLength: 48000` in `createRelay()`, or
+`--max-body 48000` for `astro-umami init`.
+
 ### Without the integration
 
-Start the tracker yourself when you want a `beforeSend` hook or control over where it runs.
+Start the tracker yourself when you want to pass `beforeSend` as a function, set options per visitor, or control
+where it runs. `startUmami()` takes the same options as the integration, apart from `enabled`.
 
 ```ts
 import { startUmami } from "@sjohansson/astro-umami/client";

@@ -111,6 +111,9 @@ go to `<hostUrl>/api/send` on the site, where a relay forwards them to Umami wit
   `pnpm update-tracker` refreshes it and the `Update Umami tracker` workflow opens a PR when upstream changes.
 - **Relay rules:** `events: { name: { property: pattern } }` forwards an event only with the listed properties,
   each matching its pattern. The CLI takes them as `--rule name:property=regex`.
+- **Tracker settings:** `UmamiOptions` has one key for every `data-*` attribute the vendored tracker reads.
+  `tests/tracker-settings.test.ts` lists the attributes from `vendor/umami.js` and fails when a tracker update adds
+  or removes one; then update `UmamiOptions`, `umamiConfig`, that test and the README table together.
 
 ### `@sjohansson/astro-plausible`
 
