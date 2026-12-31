@@ -29,7 +29,8 @@ export default defineConfig({
 });
 ```
 
-It adds one script to every page that starts the tracker. Options:
+It adds one script to every page that starts the tracker. Apart from `enabled`, the options are those of the
+[tracker's `init()`](https://www.npmjs.com/package/@plausible-analytics/tracker), and every one of them is here:
 
 | Option                 | Default        | Notes                                                                      |
 | ---------------------- | -------------- | -------------------------------------------------------------------------- |
@@ -43,8 +44,17 @@ It adds one script to every page that starts the tracker. Options:
 | `formSubmissions`      | `false`        | Track form submissions.                                                    |
 | `captureOnLocalhost`   | `false`        | Also track on localhost.                                                   |
 | `logging`              | `true`         | Log ignored events to the console.                                         |
-| `customProperties`     |                | Custom properties added to every event.                                    |
+| `customProperties`     |                | Properties added to every event, or a function name. See [Hooks](#hooks).  |
+| `transformRequest`     |                | Name of a function to call before each event. See [Hooks](#hooks).         |
 | `bindToWindow`         | `true`         | Expose `window.plausible`. Plausible's installation check looks for it.    |
+
+`fileExtensions` replaces Plausible's list. To add to it, spread `DEFAULT_FILE_TYPES`:
+
+```js
+import { DEFAULT_FILE_TYPES } from "@sjohansson/astro-plausible";
+
+plausible({ domain: "example.com", fileDownloads: { fileExtensions: [...DEFAULT_FILE_TYPES, "epub"] } });
+```
 
 ### 2. Add the relay
 
@@ -167,10 +177,51 @@ import { track } from "@sjohansson/astro-plausible/client";
 track("signup", { props: { plan: "pro" } });
 ```
 
+Besides `props`, `track` takes `revenue`, `interactive: false` for events that should not count towards the bounce
+rate, `url` to override the page URL, and a `callback`:
+
+```ts
+track("Purchase", { revenue: { amount: 15.99, currency: "USD" } });
+```
+
+Plausible's class names work too, on links, buttons and forms:
+
+```html
+<button class="plausible-event-name=signup plausible-event-plan=pro">Sign up</button>
+```
+
+To keep your own visits out of the numbers, run `localStorage.setItem("plausible_ignore", "true")` in the browser
+console on your site.
+
+### Hooks
+
+A `transformRequest` hook gets the payload of every pageview and custom event before it is sent. It returns the
+payload to send, or a falsy value to drop the event. `customProperties` can be a function too: it gets the event name
+and returns the properties to add. The integration's options are written into the page as JSON, so there both take the
+name of a function on `window`. Define the functions in a script that runs before the tracker starts, such as an
+inline script in the head:
+
+```js
+// astro.config.mjs
+plausible({ domain: "example.com", transformRequest: "plausibleTransform", customProperties: "plausibleProps" });
+```
+
+```html
+<script is:inline>
+  window.plausibleTransform = (payload) => (new URL(payload.u).pathname.startsWith("/admin") ? null : payload);
+  window.plausibleProps = (eventName) => ({ theme: document.documentElement.dataset.theme ?? "light" });
+</script>
+```
+
+A name with no function behind it is ignored with a console warning, and events are sent unchanged. The payload keys
+are Plausible's: `n` is the event name, `u` the URL, `d` the domain, `r` the referrer and `p` the properties. The
+tracker's own `engagement` events (scroll depth and time on page) skip `transformRequest`; they reuse the URL and
+properties of the pageview they belong to, and are not sent for a pageview the hook dropped.
+
 ### Without the integration
 
-Start the tracker yourself when you want a function for `customProperties`, a `transformRequest` hook, or control
-over where it runs.
+Start the tracker yourself when you want to pass `customProperties` or `transformRequest` as a function, or control
+where it runs. `startPlausible()` takes the same options as the integration, apart from `enabled`.
 
 ```ts
 import { startPlausible } from "@sjohansson/astro-plausible/client";

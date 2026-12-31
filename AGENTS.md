@@ -131,6 +131,10 @@ visitor IP.
   rewrites the range floor too, so every tracker release is a patch of this package. The `Update Plausible tracker`
   workflow does it daily and opens a PR with the changeset; Renovate is disabled for that dependency in
   `renovate.json`.
+- **Tracker settings:** `PlausibleOptions` has one key for every key of the tracker's `PlausibleConfig`; the ones that
+  take a function there take the name of a function on `window`. `tests/tracker-settings.test.ts` lists the keys from
+  the package's `plausible.d.ts` and fails when a tracker update adds or removes one; then update `PlausibleOptions`,
+  `plausibleConfig`, that test and the README table together.
 
 ## Build & Test Commands
 
