@@ -39,7 +39,7 @@ async function trackerSettings(): Promise<string[]> {
   // The helper's name is minified, so find it by the one setting that is always read.
   const helper = /([\w$]+)\("website-id"\)/.exec(source)?.[1];
   if (!helper) throw new Error("The tracker no longer reads website-id the way this test expects.");
-  const escaped = helper.replace(/\$/g, "\\$");
+  const escaped = helper.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const calls = source.matchAll(new RegExp(`(?<![\\w$])${escaped}\\("([a-z-]+)"\\)`, "g"));
   return [...new Set([...calls].map((call) => call[1] ?? ""))].sort((a, b) => a.localeCompare(b));
 }
