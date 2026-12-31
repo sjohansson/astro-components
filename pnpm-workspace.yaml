@@ -13,6 +13,10 @@ overrides:
   # delimiters (fixed in 8.1.0). css-what 8's only breaking change is ESM-only, which css-select's
   # ESM build handles. Drop once svgo allows css-what >=8.1.0.
   css-what: ^8.1.0
+  # Dependabot #78, #80, #83: svgo@4 (via astro) pins css-select ^6, which pins domutils ^3 (fixed in
+  # 4.1.0). css-select 7 depends on domutils ^4 and css-what ^8; svgo only uses is/selectAll/selectOne,
+  # which are unchanged. Drop once svgo allows css-select >=7.
+  css-select: ^7.0.0
 minimumReleaseAge: 2880
 minimumReleaseAgeExclude:
   - baseline-browser-mapping@2.11.16
