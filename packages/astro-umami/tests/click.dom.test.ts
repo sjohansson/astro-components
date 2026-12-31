@@ -78,9 +78,8 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
 beforeAll(async () => {
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
-  // Keys already on window.umamiConfig win over the options, so the start-up pageview can be switched off here.
-  (window as ConfigWindow).umamiConfig = { autoPageview: false };
-  startUmami({ websiteId: WEBSITE_ID, hostUrl: "/", autoTrack: true });
+  // No start-up pageview, so the only requests are the ones the clicks cause.
+  startUmami({ websiteId: WEBSITE_ID, hostUrl: "/", autoTrack: true, autoPageview: false });
   // The listener is installed once the document is complete.
   await tick();
 });
