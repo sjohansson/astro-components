@@ -222,6 +222,34 @@ pnpm changeset:publish   # build + publish to npm
 - Root workspace declares `engines.node: ">=24"` (dev only).
 - `.node-version` pins Node 24 for local tooling (nvm, fnm, mise).
 
+## Changesets (Mandatory)
+
+**This is an absolute, non-negotiable requirement for every AI agent: any change that is expected to have a changeset
+MUST include one.** The work is not done until the changeset exists. Do not skip it, postpone it or leave it to the
+user, and do not wait to be asked.
+
+- **A changeset is expected** for every change that affects what a published package under `packages/` ships or how it
+  behaves for consumers: source, styles, types, exports, CLI output, vendored files, dependencies, peer ranges,
+  `engines`, and the package README shown on npm.
+- **No changeset is expected** when no published package is affected: tests, `examples/`, CI workflows, repo tooling and
+  root documentation such as this file. Say so in the PR description.
+- **When in doubt, add one.**
+- Put it in the same PR as the change, as `.changeset/<short-kebab-case-name>.md`. `pnpm changeset` is interactive, so
+  agents can write the file directly:
+
+  ```markdown
+  ---
+  "@sjohansson/astro-votes": patch
+  ---
+
+  Describe the change for users of the package. This text becomes the changelog entry.
+  ```
+
+- List every affected package, each with its own semver bump (`patch`, `minor` or `major`).
+- If the change evolves during review, update its changeset to match.
+- Never edit a package `version` or `CHANGELOG.md` by hand, and do not run `pnpm changeset:version` or
+  `pnpm changeset:publish`. The release workflow does that.
+
 ## Pull Requests & Commits
 
 Pull requests are **squash merged only**: each PR becomes one commit on `main`, with the PR title as its subject.
@@ -272,6 +300,8 @@ All CI jobs use `pnpm/action-setup@v6` (reads the pnpm version from `packageMana
 
 ## Do Not
 
+- Do **not** finish, commit or open a PR for a change that needs a changeset without one. No exceptions (see
+  [Changesets](#changesets-mandatory)).
 - Do **not** distribute `.astro` files in packages — build to JS.
 - Do **not** use Shadow DOM for Web Components (Light DOM only, for dark mode compat).
 - Do **not** use npm, yarn, eslint, prettier, jest, webpack, or tsup.
