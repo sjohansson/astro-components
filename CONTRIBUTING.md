@@ -109,8 +109,17 @@ See [SCRIPTS_AND_TASKS.md](./SCRIPTS_AND_TASKS.md) for detailed information.
 
 1. Push your changes to your fork
 2. Create a pull request against the `main` branch
-3. Ensure all CI checks pass
-4. Wait for review and address any feedback
+3. Give it a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) title, e.g.
+   `feat(astro-theme-toggle): add keyboard navigation`
+4. Ensure all CI checks pass
+5. Wait for review and address any feedback
+
+Pull requests are squash merged, so each one becomes a single commit on `main` with the PR title as its subject:
+
+- **Keep to one feature per pull request.** Include the tests, docs and changeset that belong to it, and open separate
+  pull requests for unrelated fixes or cleanups.
+- **Keep the title accurate.** Update it if the scope changes during review. The allowed types are listed in the
+  [commit message instructions](./.github/copilot-commit-message-instructions.md).
 
 ### Testing
 

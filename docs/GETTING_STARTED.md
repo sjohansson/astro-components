@@ -76,7 +76,7 @@ Follow the prompts:
 
 ```bash
 git add .
-git commit -m "feat(theme-toggle): add keyboard navigation"
+git commit -m "feat(astro-theme-toggle): add keyboard navigation"
 git push origin feature/my-new-feature
 ```
 
@@ -88,9 +88,11 @@ The pre-commit hook will:
 ### Creating a Pull Request
 
 1. Push your branch to GitHub
-2. Open a pull request against `main`
-3. Wait for CI checks to pass
-4. Request a review
+2. Open a pull request against `main`, with one feature per pull request
+3. Use a Conventional Commits title, e.g. `feat(astro-theme-toggle): add keyboard navigation`. Pull requests are squash
+   merged, so the title becomes the commit subject on `main`
+4. Wait for CI checks to pass
+5. Request a review
 
 ## Publishing Packages
 
