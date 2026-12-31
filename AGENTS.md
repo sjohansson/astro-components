@@ -215,6 +215,22 @@ pnpm changeset:publish   # build + publish to npm
 - Root workspace declares `engines.node: ">=24"` (dev only).
 - `.node-version` pins Node 24 for local tooling (nvm, fnm, mise).
 
+## Pull Requests & Commits
+
+Pull requests are **squash merged only**: each PR becomes one commit on `main`, with the PR title as its subject.
+
+- **One feature per PR.** A PR holds one feature, fix or refactor, together with its tests, docs and changeset. If the
+  title needs an "and" to cover two unrelated changes, or two types would apply, split it.
+- Put unrelated fixes, cleanups and dependency updates found along the way in their own PR, on a branch from `main`.
+  Do not add them to the current branch.
+- A change may span several packages when it is the same change in each.
+- **The PR title is a Conventional Commit**: `type(scope): summary`. The scope is optional; use the package name without
+  the npm scope, e.g. `fix(astro-votes): keep counts when the sync fails`. Mark breaking changes with `!`.
+- Allowed types and subject rules are in
+  [.github/copilot-commit-message-instructions.md](.github/copilot-commit-message-instructions.md). They apply to PR
+  titles and to commits on the branch.
+- Update the PR title and description when the scope changes during review, so they describe what is merged.
+
 ## CI/CD
 
 GitHub Actions (`.github/workflows/`):
@@ -254,4 +270,5 @@ All CI jobs use `pnpm/action-setup@v6` (reads the pnpm version from `packageMana
 - Do **not** use npm, yarn, eslint, prettier, jest, webpack, or tsup.
 - Do **not** add dependencies without necessity — these are lightweight packages.
 - Do **not** bypass Biome rules or skip CI checks.
+- Do **not** combine unrelated changes in one PR, or merge with a merge commit or rebase (squash only).
 - Do **not** use or require a pnpm major other than the one pinned in `packageManager` (currently 11). Upgrade by changing that field.

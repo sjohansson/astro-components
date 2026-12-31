@@ -1,8 +1,11 @@
 # Conventional Commits
 
-Use Conventional Commits format for all commit messages.
+Use Conventional Commits format for all commit messages and pull request titles.
 
-Prefix every commit subject with one of these types, which map directly to
+Pull requests are squash merged, so the PR title becomes the commit subject on `main`. Each PR covers one feature, fix
+or refactor, described by a single type.
+
+Prefix every commit subject and PR title with one of these types, which map directly to
 `Keep a Changelog` headings:
 
 - `feat:` → **Added** — new features
