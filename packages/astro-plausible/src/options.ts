@@ -1,6 +1,9 @@
-import type { PlausibleConfig } from "@plausible-analytics/tracker";
+import type { CustomProperties } from "@plausible-analytics/tracker";
 
-/** Tracker settings that can be written down as JSON. These go straight to the tracker's `init()`. */
+/**
+ * Tracker settings that can be written down as JSON, one for every key of the tracker's `init()` config. The two that
+ * can be functions there take the name of a function on `window`; `startPlausible()` also takes the function itself.
+ */
 export interface PlausibleOptions {
   /** Your site's domain, as entered in Plausible. */
   domain: string;
@@ -54,8 +57,17 @@ export interface PlausibleOptions {
    */
   logging?: boolean;
 
-  /** Custom properties added to every event. */
-  customProperties?: Record<string, string | number | boolean>;
+  /**
+   * Custom properties added to every event, or the name of a function on `window` that is called with the event name
+   * and returns them. Define the function in a script that runs before the tracker starts.
+   */
+  customProperties?: CustomProperties | string;
+
+  /**
+   * Name of a function on `window` that is called with each request payload before it is sent. It returns the payload
+   * to send, or a falsy value to drop the event. Define it in a script that runs before the tracker starts.
+   */
+  transformRequest?: string;
 
   /**
    * Expose the tracker as `window.plausible`. Plausible's installation check looks for it.
@@ -67,6 +79,7 @@ export interface PlausibleOptions {
 export const DEFAULT_ENDPOINT = "/api/event";
 
 const DOMAIN_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(\/[\w.-]+)*$/i;
+const IDENTIFIER_PATTERN = /^[A-Za-z_$][\w$]*$/;
 const BOOLEAN_KEYS = [
   "autoCapturePageviews",
   "hashBasedRouting",
@@ -88,7 +101,11 @@ function isFileDownloads(value: unknown): value is PlausibleOptions["fileDownloa
   );
 }
 
-function isCustomProperties(value: unknown): value is PlausibleOptions["customProperties"] {
+function isFunctionName(value: unknown): value is string {
+  return typeof value === "string" && IDENTIFIER_PATTERN.test(value);
+}
+
+function isCustomProperties(value: unknown): value is CustomProperties {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -97,15 +114,18 @@ function isCustomProperties(value: unknown): value is PlausibleOptions["customPr
   );
 }
 
-/** Validates the options and returns the config for the tracker's `init()`. Only keys that were set are included. */
-export function plausibleConfig(options: PlausibleOptions): PlausibleConfig {
+/**
+ * Validates the options and returns them with `endpoint` filled in. Only keys that were set are included. Function
+ * names stay names; `startPlausible()` turns them into functions for the tracker's `init()`.
+ */
+export function plausibleConfig(options: PlausibleOptions): PlausibleOptions {
   if (typeof options?.domain !== "string" || options.domain.length > 253 || !DOMAIN_PATTERN.test(options.domain)) {
     fail("domain must be the site domain as entered in Plausible, like example.com.");
   }
   const endpoint = options.endpoint ?? DEFAULT_ENDPOINT;
   if (typeof endpoint !== "string" || endpoint.length === 0) fail("endpoint must be a non-empty string.");
 
-  const config: PlausibleConfig = { domain: options.domain, endpoint };
+  const config: PlausibleOptions = { domain: options.domain, endpoint };
 
   for (const key of BOOLEAN_KEYS) {
     const value = options[key];
@@ -118,10 +138,20 @@ export function plausibleConfig(options: PlausibleOptions): PlausibleConfig {
     config.fileDownloads = options.fileDownloads;
   }
   if (options.customProperties !== undefined) {
-    if (!isCustomProperties(options.customProperties)) {
-      fail("customProperties must be an object of strings, numbers and booleans.");
+    if (!isCustomProperties(options.customProperties) && !isFunctionName(options.customProperties)) {
+      fail(
+        "customProperties must be an object of strings, numbers and booleans, or the name of a function on window. To pass the function itself, call startPlausible().",
+      );
     }
     config.customProperties = options.customProperties;
+  }
+  if (options.transformRequest !== undefined) {
+    if (!isFunctionName(options.transformRequest)) {
+      fail(
+        "transformRequest must be the name of a function on window. To pass the function itself, call startPlausible().",
+      );
+    }
+    config.transformRequest = options.transformRequest;
   }
   return config;
 }
