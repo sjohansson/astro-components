@@ -137,7 +137,8 @@ describe("<theme-toggle> initial theme", () => {
     try {
       mount();
       expect(root().classList.contains("dark")).toBe(true);
-      expect(localStorage.getItem("theme")).toBe("dark");
+      // Not stored: only a click is a choice, and a stored value would pin the theme.
+      expect(localStorage.getItem("theme")).toBeNull();
     } finally {
       restore();
     }
@@ -148,11 +149,77 @@ describe("<theme-toggle> initial theme", () => {
     try {
       const el = mount();
       expect(root().classList.contains("dark")).toBe(false);
-      expect(localStorage.getItem("theme")).toBe("light");
+      expect(localStorage.getItem("theme")).toBeNull();
       expect(sunHidden(el)).toBe(false);
       expect(moonHidden(el)).toBe(true);
     } finally {
       restore();
+    }
+  });
+});
+
+describe("<theme-toggle> OS preference changes", () => {
+  /** A matchMedia whose result can change, as when the OS switches at sunset. */
+  function stubSystem(initial: boolean) {
+    const original = Object.getOwnPropertyDescriptor(window, "matchMedia");
+    const listeners = new Set<() => void>();
+    const query = {
+      matches: initial,
+      addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+    };
+    Object.defineProperty(window, "matchMedia", { value: () => query, configurable: true, writable: true });
+    return {
+      listeners,
+      set(matches: boolean) {
+        query.matches = matches;
+        for (const listener of listeners) {
+          listener();
+        }
+      },
+      restore: () => original && Object.defineProperty(window, "matchMedia", original),
+    };
+  }
+
+  it("follows the OS until the visitor clicks", () => {
+    const system = stubSystem(false);
+    try {
+      const el = mount();
+      system.set(true);
+      expect(root().classList.contains("dark")).toBe(true);
+      expect(sunHidden(el)).toBe(true);
+
+      button(el).click();
+      expect(localStorage.getItem("theme")).toBe("light");
+      system.set(false);
+      system.set(true);
+      expect(root().classList.contains("dark")).toBe(false);
+    } finally {
+      system.restore();
+    }
+  });
+
+  it("follows the OS on a later visit", () => {
+    const system = stubSystem(false);
+    try {
+      mount().remove();
+      system.set(true);
+      mount();
+      expect(root().classList.contains("dark")).toBe(true);
+    } finally {
+      system.restore();
+    }
+  });
+
+  it("stops listening once disconnected", () => {
+    const system = stubSystem(false);
+    try {
+      const el = mount();
+      expect(system.listeners.size).toBe(1);
+      el.remove();
+      expect(system.listeners.size).toBe(0);
+    } finally {
+      system.restore();
     }
   });
 });
