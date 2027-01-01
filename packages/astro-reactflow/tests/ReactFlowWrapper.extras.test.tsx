@@ -28,6 +28,9 @@ vi.mock("html-to-image", () => {
   };
 });
 
+/** Nodes React Flow has measured. */
+const internalNodes = new Map<string, { measured: { width: number; height: number } }>();
+
 vi.mock("@xyflow/react", async () => {
   const actual = await vi.importActual("@xyflow/react");
   return {
@@ -60,6 +63,7 @@ vi.mock("@xyflow/react", async () => {
       fitView: (...args: unknown[]) => fitView(...args),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
       setViewport: vi.fn(),
+      getInternalNode: (id: string) => internalNodes.get(id),
       getNodes: vi.fn(() => []),
       getNodesBounds: vi.fn(() => ({ x: -50, y: 20, width: 600, height: 400 })),
     }),
