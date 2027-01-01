@@ -101,6 +101,10 @@ If `autoRegisterReact` is disabled and `@astrojs/react` is not present, the inte
 | `enableExport`       | `boolean`                             | `false`          | Show PNG / SVG export buttons (see [Export](#export)).                     |
 | `hideAttribution`    | `boolean`                             | `false`          | Hide the React Flow attribution link (see [Attribution](#attribution)).    |
 
+When you render `ReactFlowWrapper` from your own React component, a static diagram follows changes to `nodes` and `edges`.
+An `interactive` diagram uses them as its starting point and then keeps what the visitor moved or connected; change its
+React `key` to start over.
+
 #### `DiagramNode`
 
 ```ts
