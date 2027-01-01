@@ -208,6 +208,22 @@ describe("createRelay().handle", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("gives up on a Plausible that does not answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          }),
+      ),
+    );
+    const onError = vi.fn();
+    const res = await createRelay({ domain: DOMAIN, timeout: 5, onError }).handle(request());
+    expect(res.status).toBe(502);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ name: "TimeoutError" }));
+  });
+
   it("answers 502 and reports the error when Plausible is unreachable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network down")));
     const onError = vi.fn();
