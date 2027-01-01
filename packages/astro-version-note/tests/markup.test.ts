@@ -40,6 +40,14 @@ describe("versionNoteHTML", () => {
     expect(close?.textContent).toBe("×");
   });
 
+  it("links the version, but only to http and https", () => {
+    const link = (versionUrl: string) => parse(versionNoteHTML({ version: "f61f9f0", versionUrl })).querySelector("a");
+    expect(link("https://example.com/c/1?a=1&b=2")?.getAttribute("href")).toBe("https://example.com/c/1?a=1&b=2");
+    expect(link("https://example.com/c/1")?.querySelector("code")?.textContent).toBe("f61f9f0");
+    expect(link("javascript:alert(1)")).toBeNull();
+    expect(link("")).toBeNull();
+  });
+
   it("leaves the build row out without a build time", () => {
     const host = parse(versionNoteHTML({ version: "dev" }));
     expect(host.querySelectorAll("dt")).toHaveLength(1);

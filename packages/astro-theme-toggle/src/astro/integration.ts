@@ -36,7 +36,7 @@ export interface ThemeToggleOptions {
  * @example
  * ```js
  * // astro.config.mjs
- * import themeToggle from '@sjohansson/astro-theme-toggle/astro/integration';
+ * import themeToggle from '@sjohansson/astro-theme-toggle/integration';
  *
  * export default defineConfig({
  *   integrations: [themeToggle({ injectScript: true })],
@@ -52,9 +52,11 @@ export default function themeToggleIntegration(options: ThemeToggleOptions = {})
 
         if (options.injectScript) {
           const applyAttribute = options.applyMode === "attribute" || options.applyMode === "both";
+          // Pure attribute mode does not use `.dark`.
           const script = applyAttribute
             ? generateThemeInitScript({
                 applyAttribute: true,
+                darkClass: options.applyMode !== "attribute",
                 attributeName: options.attributeName ?? "data-theme",
                 companions: options.attributeCompanions !== false,
               })

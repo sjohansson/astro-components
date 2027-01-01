@@ -69,6 +69,12 @@ describe("ThemeToggle Astro Integration hooks", () => {
     expect(script).toContain("theme-attr-name");
   });
 
+  it("sets .dark before paint, except in pure attribute mode", () => {
+    expect(runSetup({ injectScript: true }).script).toContain("'dark',s==='dark'");
+    expect(runSetup({ injectScript: true, applyMode: "both" }).script).toContain("'dark',s==='dark'");
+    expect(runSetup({ injectScript: true, applyMode: "attribute" }).script).not.toContain("'dark',s==='dark'");
+  });
+
   it("honors a custom attributeName", () => {
     const { script } = runSetup({ injectScript: true, applyMode: "attribute", attributeName: "data-palette" });
     expect(script).toContain("data-palette");
@@ -76,12 +82,12 @@ describe("ThemeToggle Astro Integration hooks", () => {
 
   it("disables companion attributes when attributeCompanions is false", () => {
     const { script } = runSetup({ injectScript: true, applyMode: "attribute", attributeCompanions: false });
-    expect(script).toContain("cp=cp===null?false:");
+    expect(script).toContain("p===null?false:");
   });
 
   it("keeps companion attributes on by default", () => {
     const { script } = runSetup({ injectScript: true, applyMode: "attribute" });
-    expect(script).toContain("cp=cp===null?true:");
+    expect(script).toContain("p===null?true:");
   });
 
   it("logs the config base on astro:config:done", () => {

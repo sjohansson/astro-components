@@ -10,7 +10,7 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "json", "html"],
       // Without `include`, only files some test imports are reported, so an untested module never shows up.
-      include: ["packages/*/src/**/*.{ts,tsx}"],
+      include: ["packages/*/src/**/*.{ts,tsx}", "shared/**/*.ts"],
       exclude: [
         "**/*.d.ts",
         "**/vendor/**",

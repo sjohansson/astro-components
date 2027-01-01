@@ -94,6 +94,90 @@ beforeEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("<theme-controller> keyboard", () => {
+  const press = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+    (document.activeElement as HTMLElement).dispatchEvent(event);
+    return event;
+  };
+  const focusedScheme = () => (document.activeElement as HTMLElement).dataset.schemeOption;
+
+  it("moves focus to the selected option on opening", () => {
+    const el = mount();
+    el.setScheme("dark");
+    trigger(el).click();
+    expect(focusedScheme()).toBe("dark");
+  });
+
+  it("opens with an arrow key from the trigger", () => {
+    const el = mount();
+    trigger(el).focus();
+    expect(press("ArrowDown").defaultPrevented).toBe(true);
+    expect(isOpen(el)).toBe(true);
+    expect(focusedScheme()).toBe("system");
+  });
+
+  it("moves through every option and wraps around", () => {
+    const el = mount();
+    trigger(el).click();
+    const seen = ["ArrowDown", "ArrowRight", "ArrowDown", "ArrowUp", "ArrowLeft", "Home", "End"].map((key) => {
+      press(key);
+      return focusedScheme();
+    });
+    expect(seen).toEqual(["light", "dark", "system", "dark", "light", "system", "dark"]);
+  });
+
+  it("starts from an end when focus is on the trigger of an open menu", () => {
+    const el = mount();
+    trigger(el).click();
+    trigger(el).focus();
+    press("ArrowUp");
+    expect(focusedScheme()).toBe("dark");
+    trigger(el).focus();
+    press("ArrowDown");
+    expect(focusedScheme()).toBe("system");
+  });
+
+  it("crosses from one group to the next", () => {
+    const el = mount({ preset: "accessible" });
+    trigger(el).click();
+    press("End");
+    expect((document.activeElement as HTMLElement).dataset.contrastOption).toBe("more");
+  });
+
+  it("closes with Escape and returns focus to the trigger", () => {
+    const el = mount();
+    trigger(el).click();
+    expect(press("Escape").defaultPrevented).toBe(true);
+    expect(isOpen(el)).toBe(false);
+    expect(document.activeElement).toBe(trigger(el));
+    expect(press("Escape").defaultPrevented).toBe(false);
+  });
+
+  it("closes with Tab and lets the browser move on from the trigger", () => {
+    const el = mount();
+    trigger(el).click();
+    expect(press("Tab").defaultPrevented).toBe(false);
+    expect(isOpen(el)).toBe(false);
+    expect(document.activeElement).toBe(trigger(el));
+  });
+
+  it("leaves other keys and shortcuts alone", () => {
+    const el = mount();
+    trigger(el).click();
+    expect(press("a").defaultPrevented).toBe(false);
+    expect(press("ArrowDown", { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(focusedScheme()).toBe("system");
+  });
+
+  it("describes itself as a menu with named groups, with one tab stop", () => {
+    const el = mount({ preset: "full" });
+    expect(trigger(el).getAttribute("aria-haspopup")).toBe("menu");
+    expect([...el.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toContain("Scheme");
+    expect([...el.querySelectorAll("button")].filter((b) => b.tabIndex >= 0)).toEqual([trigger(el)]);
+  });
+});
+
 describe("<theme-controller> registration", () => {
   it("defines the custom element", () => {
     expect(customElements.get("theme-controller")).toBe(ThemeControllerElement);
@@ -141,6 +225,46 @@ describe("<theme-controller> panel", () => {
     expect(isOpen(el)).toBe(true);
   });
 
+  it("keeps an open panel open, and focus in place, when an attribute changes", () => {
+    const el = mount();
+    trigger(el).click();
+    q(el, '[data-scheme-option="light"]').focus();
+
+    el.setAttribute("show-labels", "");
+
+    expect(isOpen(el)).toBe(true);
+    expect(trigger(el).getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(q(el, '[data-scheme-option="light"]'));
+    trigger(el).click();
+    expect(isOpen(el)).toBe(false);
+  });
+
+  it("is closed, and opens with one click, after being moved in the page", () => {
+    const el = mount();
+    trigger(el).click();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.appendChild(el);
+    expect(isOpen(el)).toBe(false);
+    trigger(el).click();
+    expect(isOpen(el)).toBe(true);
+  });
+
+  it("renders once per upgrade, and not for an attribute set to the same value", () => {
+    const render = vi.spyOn(ThemeControllerElement.prototype as unknown as { render: () => void }, "render");
+    try {
+      document.body.innerHTML = '<theme-controller preset="full" show-labels expand-side="end"></theme-controller>';
+      expect(render).toHaveBeenCalledTimes(1);
+      const el = q(document.body, "theme-controller");
+      el.setAttribute("preset", "full");
+      expect(render).toHaveBeenCalledTimes(1);
+      el.setAttribute("preset", "basic");
+      expect(render).toHaveBeenCalledTimes(2);
+    } finally {
+      render.mockRestore();
+    }
+  });
+
   it("ignores an outside click while already closed", () => {
     const el = mount();
     document.body.click();
@@ -150,6 +274,19 @@ describe("<theme-controller> panel", () => {
 });
 
 describe("<theme-controller> panel side", () => {
+  it.each([
+    ["lines up with the right edge of the trigger when there is room to its left", 900, "end"],
+    ["lines up with the left edge near the left of the page", 20, "start"],
+  ])("%s", (_name, left, align) => {
+    const el = mount({ "expand-direction": "vertical" });
+    stubRects(el, {
+      trigger: { top: 10, bottom: 50, left, right: left + 40, width: 40, height: 40 },
+      panel: { width: 200, height: 300 },
+    });
+    trigger(el).click();
+    expect(inner(el).dataset.align).toBe(align);
+  });
+
   it("opens toward the end by default", () => {
     const el = mount();
     trigger(el).click();
@@ -356,6 +493,25 @@ describe("<theme-controller> theme sources", () => {
   it("falls back to the default themes when the themes JSON is malformed", () => {
     const el = mount({ themes: "{not json" });
     expect(el.getThemes()).toHaveLength(defaultThemes.length);
+  });
+
+  it("falls back to the default themes when the themes JSON is not an array", () => {
+    const el = mount({ themes: '{"id":"light"}' });
+    expect(el.getThemes().length).toBe(defaultThemes.length);
+  });
+
+  it("shows theme data as text, whatever it contains", () => {
+    const [base] = defaultThemes;
+    const label = `Rock & "Roll" <img src=x>`;
+    const themes = ['quo"te', "plain"].map((id) => ({ ...base, id, family: id, familyLabel: label }));
+    const el = mount({ themes: JSON.stringify(themes), "show-labels": "" });
+
+    const button = q(el, "[data-family-option]");
+    expect(button.dataset.familyOption).toBe('quo"te');
+    expect(button.getAttribute("aria-label")).toBe(label);
+    expect(q(button, ".option-label").textContent).toBe(label);
+    expect(q(button, ".option-swatch").style.backgroundColor).not.toBe("");
+    expect(el.querySelector("img")).toBeNull();
   });
 
   it("restricts to a single family via the family attribute", () => {
@@ -664,6 +820,21 @@ describe("<theme-controller> section rendering", () => {
       .map((n) => n.textContent?.trim() ?? "")
       .filter((t) => ["Theme", "Scheme", "Contrast", "Color vision"].includes(t));
     expect(new Set(titles)).toEqual(new Set(["Theme", "Scheme", "Contrast", "Color vision"]));
+  });
+
+  it("takes its text from the labels attribute, and keeps English for the rest", () => {
+    const labels = { trigger: "Tema", scheme: "Läge", dark: 'Mörkt "nu"', protanopia: "Röd-svag", light: 3 };
+    const el = mount({ preset: "full", themes: multiFamilyThemes, labels: JSON.stringify(labels) });
+    const names = [...el.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"));
+    expect(names).toEqual(["Theme", "Läge", "Contrast", "Color vision"]);
+    expect(trigger(el).getAttribute("aria-label")).toBe("Tema");
+    expect(q(el, '[data-scheme-option="dark"]').getAttribute("aria-label")).toBe('Mörkt "nu"');
+    expect(q(el, '[data-scheme-option="light"]').getAttribute("aria-label")).toBe("Light");
+    expect(q(el, '[data-variation-option="protanopia"]').getAttribute("aria-label")).toBe("Röd-svag");
+  });
+
+  it.each(["{", "null", "[]", '"x"'])("ignores labels that are not an object: %s", (labels) => {
+    expect(trigger(mount({ labels })).getAttribute("aria-label")).toBe("Toggle theme menu");
   });
 
   it("separates sections with dividers", () => {

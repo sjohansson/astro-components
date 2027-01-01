@@ -24,14 +24,18 @@ export type {
   ThemeApplyMode,
   ThemeAxis,
   ThemeCategory,
+  ThemeChangeDetail,
   ThemeColors,
   ThemeConfig,
   ThemeContrast,
+  ThemeContrastSetting,
+  ThemeControllerLabels,
   ThemeControllerProps,
   ThemeFamily,
   ThemeIcon,
   ThemePreset,
   ThemeScheme,
+  ThemeSchemeSetting,
   ToggleApplyMode,
 } from "../types";
 export {

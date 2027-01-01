@@ -1,4 +1,5 @@
-import { defaultThemes, filterThemesByPreset, groupByFamily } from "../theme-config";
+import { escapeHtml } from "../../../../shared/dom/escape-html";
+import { filterThemesByPreset, groupByFamily, parseThemes } from "../theme-config";
 import type { ThemeConfig, ThemePreset } from "../types";
 import { SSRSafeHTMLElement } from "./ssr-base";
 
@@ -18,32 +19,30 @@ function variantCount(count: number): string {
  * @attr {string} themes - JSON string of ThemeConfig[] (overrides defaults)
  */
 export class ThemePreviewElement extends SSRSafeHTMLElement {
+  /** Set once rendered. Attributes present from the start report a change each before that. */
+  private ready = false;
+
   static get observedAttributes(): string[] {
     return ["preset", "family", "theme", "themes"];
   }
 
   connectedCallback(): void {
     this.render();
+    this.ready = true;
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) {
+  disconnectedCallback(): void {
+    this.ready = false;
+  }
+
+  attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
+    if (this.ready && oldValue !== newValue) {
       this.render();
     }
   }
 
   private resolveThemes(): ThemeConfig[] {
-    const themesAttr = this.getAttribute("themes");
-    let themes: ThemeConfig[];
-    if (themesAttr) {
-      try {
-        themes = JSON.parse(themesAttr);
-      } catch {
-        themes = defaultThemes;
-      }
-    } else {
-      themes = [...defaultThemes];
-    }
+    let themes = parseThemes(this.getAttribute("themes"));
 
     const preset = this.getAttribute("preset");
     if (preset) {
@@ -63,7 +62,8 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
     return themes;
   }
 
-  private renderColorItem(name: string, varName: string, value: string): string {
+  private renderColorItem(name: string, varName: string, color: string): string {
+    const value = escapeHtml(color);
     return `
       <div class="tp-color-item">
         <div class="tp-color-swatch" style="background-color: ${value}"></div>
@@ -82,8 +82,8 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
     return `
       <div class="tp-theme-card">
         <div class="tp-theme-header">
-          <h3 class="tp-theme-name">${title}</h3>
-          ${config.description ? `<p class="tp-theme-desc">${config.description}</p>` : ""}
+          <h3 class="tp-theme-name">${escapeHtml(title)}</h3>
+          ${config.description ? `<p class="tp-theme-desc">${escapeHtml(config.description)}</p>` : ""}
         </div>
         <div class="tp-color-section">
           <h4 class="tp-section-title">Background</h4>
@@ -133,7 +133,7 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
           ${
             showFamilyHeaders
               ? `<div class="tp-family-header">
-                  <h3 class="tp-family-name">${fam.label}</h3>
+                  <h3 class="tp-family-name">${escapeHtml(fam.label)}</h3>
                   <span class="tp-family-count">${variantCount(fam.variants.length)}</span>
                 </div>`
               : ""
