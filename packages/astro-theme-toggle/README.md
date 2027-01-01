@@ -1,17 +1,15 @@
 # Astro Theme Toggle
 
-A comprehensive, SSR-friendly theme system built for Astro 5, 6, and 7. Supports multiple theme modes including light, dark, high-contrast variants, and system preference detection. Works with Tailwind CSS 4 or plain CSS and persists user preferences using `localStorage`.
+Light and dark mode for Astro 5, 6, and 7, from a single button to a menu with several themes, high contrast, and
+color-vision variants. The visitor's choice is stored in `localStorage` and can be applied before the page paints.
 
-## Features
+Framework-agnostic Web Components (Light DOM) with no runtime dependencies:
 
-- 🎨 **5 Theme Modes**: System, Light, Dark, High Contrast Light, High Contrast Dark
-- ♿ **Accessible**: Keyboard support and ARIA roles
-- 🎯 **Type-Safe**: Full TypeScript support with exported types
-- 🎨 **CSS Custom Properties**: Easy theming with CSS variables
-- 📦 **Lightweight**: No external dependencies
-- 🔄 **View Transitions**: Works seamlessly with Astro view transitions
-- 🎨 **Theme Preview**: Built-in component to visualize all color tokens
-- 🛠️ **Customizable**: Define your own theme configurations
+| Element              | What it is                                                                |
+| -------------------- | ------------------------------------------------------------------------- |
+| `<theme-toggle>`     | A button that switches between light and dark                             |
+| `<theme-controller>` | A menu for theme, scheme (system, light, dark), contrast and color vision |
+| `<theme-preview>`    | A page section that shows every color of a set of themes                  |
 
 ## Installation
 
@@ -19,70 +17,125 @@ A comprehensive, SSR-friendly theme system built for Astro 5, 6, and 7. Supports
 pnpm add @sjohansson/astro-theme-toggle
 ```
 
-## Components
+## Usage
 
-### ThemeController (Advanced)
+Add the integration, so the stored theme is applied before the page paints:
 
-The enhanced theme controller with support for multiple theme modes and system preference detection.
+```js
+// astro.config.mjs
+import { defineConfig } from "astro/config";
+import themeToggle from "@sjohansson/astro-theme-toggle/integration";
 
-#### Basic Usage
+export default defineConfig({
+  integrations: [themeToggle({ injectScript: true })],
+});
+```
+
+Write the element in a page or layout, and register it in a script:
+
+```astro
+<theme-toggle></theme-toggle>
+
+<script>
+  import { registerThemeToggle } from "@sjohansson/astro-theme-toggle";
+  registerThemeToggle();
+</script>
+```
+
+Use the class that it sets on `<html>` in your CSS. `color-scheme` makes scrollbars and form controls follow along:
+
+```css
+.scheme-dark {
+  color-scheme: dark;
+}
+.scheme-dark body {
+  background: #111;
+  color: #eee;
+}
+```
+
+With Tailwind CSS 4, point its `dark:` variant at the `.dark` class: `@custom-variant dark (&:where(.dark, .dark *));`.
+
+The other elements are registered with `registerThemeController()` and `registerThemePreview()`, or all three with
+`registerAll()`.
+
+## `<theme-toggle>`
+
+Sets `.dark` on `<html>` when dark, and `scheme-light` or `scheme-dark`. It follows the OS until the visitor clicks it.
+
+| Attribute              | Values                          | Default        |
+| ---------------------- | ------------------------------- | -------------- |
+| `apply-mode`           | `class`, `attribute`, or `both` | `class`        |
+| `attribute-name`       | name of the data attribute      | `data-theme`   |
+| `attribute-companions` | `false` to leave out `-scheme`  | `true`         |
+| `label`                | name of the button              | `Toggle theme` |
+
+```html
+<!-- data-theme="light|dark" and data-theme-scheme, without .dark -->
+<theme-toggle apply-mode="attribute"></theme-toggle>
+
+<!-- .dark and data-mode -->
+<theme-toggle apply-mode="both" attribute-name="data-mode"></theme-toggle>
+```
+
+## `<theme-controller>`
+
+A button that opens a menu. Without `themes` it has light, dark, and a high contrast version of each.
 
 ```astro
 ---
-import { ThemeController } from '@sjohansson/astro-theme-toggle';
+import { allBundledThemes, defaultThemes } from "@sjohansson/astro-theme-toggle";
 ---
 
-<!-- Single icon button, expands on click -->
-<ThemeController />
+<theme-controller
+  preset="full"
+  show-labels
+  themes={JSON.stringify([...defaultThemes, ...allBundledThemes])}
+></theme-controller>
+
+<script>
+  import { registerThemeController } from "@sjohansson/astro-theme-toggle";
+  registerThemeController();
+</script>
 ```
 
-#### Expand Direction
+| Attribute              | Values                                                                           | Default        |
+| ---------------------- | -------------------------------------------------------------------------------- | -------------- |
+| `preset`               | `basic`, `accessible`, or `full`. [See below](#scheme-contrast-and-color-vision) | `basic`        |
+| `themes`               | JSON array of [themes](#custom-themes)                                           | light and dark |
+| `family`               | id of one theme family, to offer only that                                       | all            |
+| `show-labels`          | text next to the icons when present                                              | absent         |
+| `label-position`       | `auto`, `below`, `above`, `right`, or `left`                                     | `auto`         |
+| `labels`               | JSON object with [translations](#translating-the-text)                           | English        |
+| `expand-direction`     | `auto`, `vertical`, or `horizontal`. `auto` is vertical above 768 px             | `auto`         |
+| `expand-side`          | `auto`, `start` (above or left), or `end`                                        | `auto`         |
+| `sections-direction`   | `auto`, `vertical`, or `horizontal`                                              | `auto`         |
+| `apply-mode`           | `inline`, `attribute`, or `both`                                                 | `inline`       |
+| `attribute-name`       | name of the data attribute                                                       | `data-theme`   |
+| `attribute-companions` | `false` to set only the one attribute                                            | `true`         |
 
-The component starts as a single icon button showing the current theme. On click it expands to reveal all theme options as icon buttons.
+From a script: `setFamily(id)`, `setScheme("system" | "light" | "dark")`, `setContrast("system" | "normal" | "more")`,
+`setVariation(id)`, `getThemes()`, and `getFamilies()`.
 
-```astro
-<!-- Auto (default): vertical on desktop, horizontal on mobile -->
-<ThemeController expandDirection="auto" />
+### Styling with custom properties
 
-<!-- Always expand vertically (column of buttons above/below) -->
-<ThemeController expandDirection="vertical" />
+By default (`apply-mode="inline"`) the controller sets the colors of the theme as custom properties on `<html>`. Use them
+in your CSS:
 
-<!-- Always expand horizontally (row of buttons to the side) -->
-<ThemeController expandDirection="horizontal" />
-
-<!-- With labels visible when expanded -->
-<ThemeController expandDirection="vertical" showLabels={true} />
+```css
+.card {
+  color: var(--theme-fg-primary);
+  background: var(--theme-bg-secondary);
+  border: 1px solid var(--theme-border-default);
+}
 ```
 
-#### Props
+They are listed under [CSS custom properties](#css-custom-properties).
 
-| Prop                  | Type                                                | Description                                                                                          | Default        |
-| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------- |
-| `class`               | `string`                                            | Optional CSS classes                                                                                 | `""`           |
-| `expandDirection`     | `"horizontal" \| "vertical" \| "auto"`              | Direction the options panel expands                                                                  | `"auto"`       |
-| `sectionsDirection`   | `"horizontal" \| "vertical" \| "auto"`              | How the Theme/Scheme/Contrast/Color vision sections are arranged                                     | `"auto"`       |
-| `expandSide`          | `"auto" \| "start" \| "end"`                        | Which side of the trigger the panel opens toward                                                     | `"auto"`       |
-| `showLabels`          | `boolean`                                           | Show theme labels next to icons                                                                      | `false`        |
-| `labelPosition`       | `"auto" \| "below" \| "above" \| "right" \| "left"` | Where labels sit relative to icons                                                                   | `"auto"`       |
-| `preset`              | `"basic" \| "accessible" \| "full" \| ThemeAxis[]`  | Which axis controls to offer (scheme/contrast/variation; legacy `ThemeCategory[]` values are mapped) | `"basic"`      |
-| `family`              | `string`                                            | Restrict to a single family by id (variant-only UI)                                                  | —              |
-| `themes`              | `ThemeConfig[]`                                     | Custom theme configurations                                                                          | Default themes |
-| `applyMode`           | `"inline" \| "attribute" \| "both"`                 | How the active theme is reflected on `<html>`                                                        | `"inline"`     |
-| `attributeName`       | `string`                                            | Base data-attribute name (coerced to `data-…`)                                                       | `"data-theme"` |
-| `attributeCompanions` | `boolean`                                           | Also set `-family`/`-scheme`/`-contrast`/`-variation` companions                                     | `true`         |
+### Styling with data attributes
 
-### Data-attribute theming
-
-By default the controller applies the active theme as **inline CSS custom
-properties** on `<html>` (`applyMode="inline"`). Set `applyMode="attribute"` (or
-`"both"`) to instead/also reflect the theme as **data attributes**, so you can
-drive all styling from your own CSS:
-
-```astro
-<ThemeController applyMode="attribute" />
-```
-
-This sets, on `<html>`, one attribute per axis:
+With `apply-mode="attribute"` it sets no colors. It describes the theme with attributes on `<html>`, and the colors are
+yours:
 
 ```html
 <html
@@ -90,37 +143,39 @@ This sets, on `<html>`, one attribute per axis:
   data-theme-family="default"
   data-theme-scheme="dark"
   data-theme-contrast="more"
->
+></html>
 ```
 
-Then style with whatever granularity you need:
-
 ```css
-/* exact theme */
+/* one theme */
 [data-theme="high-contrast-dark"] {
   --my-bg: #000;
 }
 
-/* any dark scheme */
+/* any dark theme */
 [data-theme-scheme="dark"] {
   color-scheme: dark;
 }
 
-/* any high-contrast theme */
+/* any high contrast theme */
 [data-theme-contrast="more"] {
   --border-width: 2px;
 }
 
-/* a whole family */
+/* every theme in a family */
 [data-theme-family="kawaii"] {
   --accent: hotpink;
 }
 ```
 
-#### Three orthogonal axes
+`both` sets the attributes and the custom properties.
 
-Theme selection is modelled as three independent axes, each its own attribute,
-control, and `ThemeConfig` facet:
+A name that does not start with `data-` gets it added, so `mode` becomes `data-mode`, and the other attributes follow:
+`data-mode-scheme` and so on.
+
+### Scheme, contrast, and color vision
+
+The visitor picks along three separate axes:
 
 | Axis         | Attribute              | `ThemeConfig` field | Values                       |
 | ------------ | ---------------------- | ------------------- | ---------------------------- |
@@ -128,10 +183,8 @@ control, and `ThemeConfig` facet:
 | contrast     | `data-theme-contrast`  | `contrast`          | `normal` / `more`            |
 | color-vision | `data-theme-variation` | `variation`         | `normal` + e.g. `protanopia` |
 
-Because they're independent, a theme (and the controller) can combine them —
-e.g. **high contrast _and_ protanopia at the same time**, which a single
-`category` could never express. In attribute mode the attributes simply compose
-in your CSS, so the combination needs no hand-authored palette:
+They combine freely, so high contrast and protanopia can be on at the same time. With data attributes that needs no theme
+of its own:
 
 ```html
 <html data-theme-scheme="light" data-theme-contrast="more" data-theme-variation="protanopia">
@@ -146,44 +199,22 @@ in your CSS, so the combination needs no hand-authored palette:
 }
 ```
 
-A `ThemeConfig` opts into the non-default end of an axis with the optional
-`contrast` / `variation` fields (omit them for normal contrast / normal vision):
+A theme says what it is made for with `contrast` and `variation`. Leave them out for normal contrast and color vision:
 
 ```ts
 { id: "seventies-protanopia-light", variation: "protanopia", scheme: "light", /* … */ }
 ```
 
-Presets gate which axis controls appear (`basic` = scheme; `accessible` =
+The `preset` decides which of these the menu offers: `basic` has the scheme, `accessible` adds contrast, and `full` adds
+color vision. A control only shows when one of the themes uses it, and each variation is an option of its own.
 
-- contrast; `full` = + color-vision), and each variation is offered as its own
-  option — no collapsing. New color-vision types scale in just by adding themes
-  with a new `variation`; no preset changes needed.
-
-> **Inline-mode note:** in `inline`/`both` mode the component resolves to the
-> nearest authored palette and falls back (relaxing color-vision, then contrast)
-> when a combination has no concrete theme. Attribute mode has no such limit —
-> the axis attributes always reflect your exact selection.
-
-> **Clean slate:** in `attribute` mode the component sets _only_ the attributes —
-> it does **not** inject any colors. You author the `[data-theme=…]` rules. (In
-> `both` mode the inline `--theme-*` variables are also set and take precedence.)
+In `inline` and `both` mode the controller uses the nearest theme when no theme matches the whole selection. It gives up
+color vision first, then contrast. Data attributes always have exactly what was picked.
 
 The `theme-*` / `scheme-*` / `family-*` **classes are always set** regardless of
 mode, so existing class-based CSS keeps working.
 
-#### Customizing the attribute
-
-```astro
-<!-- Custom base name; companions derive from it (data-color-mode-scheme, …) -->
-<ThemeController applyMode="attribute" attributeName="data-color-mode" />
-
-<!-- Single combined attribute only, no companions -->
-<ThemeController applyMode="attribute" attributeCompanions={false} />
-```
-
-A name not starting with `data-` is coerced (`mode` → `data-mode`).
-
-#### Generating a starter stylesheet
+### Generating a starter stylesheet
 
 If you'd rather not hand-write every rule, `generateThemeStylesheet` turns a set
 of theme configs into `[data-theme="id"] { …vars… }` blocks (it is **not**
@@ -196,63 +227,18 @@ const css = generateThemeStylesheet(defaultThemes); // base name 'data-theme'
 const custom = generateThemeStylesheet(defaultThemes, "data-color-mode");
 ```
 
-### ThemeToggle (Simple)
+## `<theme-preview>`
 
-The original simple light/dark toggle for basic use cases. By default it toggles
-the `.dark` class on `<html>`. It supports the same data-attribute opt-in via
-`apply-mode`:
+Shows the colors of each theme, for a style guide.
 
-```astro
-<!-- Default: toggles `.dark` -->
-<ThemeToggle />
+| Attribute | Values                                                           | Default        |
+| --------- | ---------------------------------------------------------------- | -------------- |
+| `theme`   | id of one theme, or `all`                                        | `all`          |
+| `family`  | id of one family                                                 | all            |
+| `preset`  | leave out themes that the same preset of the controller does not | none           |
+| `themes`  | JSON array of themes                                             | light and dark |
 
-<!-- Sets data-theme="light|dark" (+ data-theme-scheme), no `.dark` class -->
-<theme-toggle apply-mode="attribute"></theme-toggle>
-
-<!-- Both: `.dark` class AND data attribute -->
-<theme-toggle apply-mode="both" attribute-name="data-mode"></theme-toggle>
-```
-
-| Attribute              | Values                             | Default      |
-| ---------------------- | ---------------------------------- | ------------ |
-| `apply-mode`           | `class` \| `attribute` \| `both`   | `class`      |
-| `attribute-name`       | string (coerced to `data-…`)       | `data-theme` |
-| `attribute-companions` | `true` \| `false` (sets `-scheme`) | `true`       |
-| `label`                | name of the button                 | Toggle theme |
-
-### Translating the text
-
-`<theme-toggle>` takes `label`, and `<theme-controller>` takes `labels`, a JSON object. Leave out what should stay in
-English:
-
-```astro
----
-import type { ThemeControllerLabels } from "@sjohansson/astro-theme-toggle";
-
-const labels: ThemeControllerLabels = {
-  trigger: "Tema", // the button
-  menu: "Välj tema", // the menu
-  // the groups
-  family: "Tema",
-  scheme: "Läge",
-  contrast: "Kontrast",
-  variation: "Färgseende",
-  // the options
-  system: "System",
-  light: "Ljust",
-  dark: "Mörkt",
-  normal: "Normal",
-  more: "Hög kontrast",
-  protanopia: "Protanopi", // color-vision options go by their id
-};
----
-
-<theme-controller labels={JSON.stringify(labels)}></theme-controller>
-```
-
-Theme names come from `label` and `familyLabel` in your theme configurations.
-
-### Using both, and reacting to changes
+## Using both, and reacting to changes
 
 `<theme-toggle>` and `<theme-controller>` share one stored choice, so you can use either or both, on the same page or on
 different pages. Both set `scheme-light` or `scheme-dark` on `<html>`, and `.dark` when dark (except in pure `attribute`
@@ -273,104 +259,7 @@ It does not fire on page load, when the OS switches while the theme follows it, 
 
 Other open tabs of the site follow a choice as soon as it is made.
 
-### As an Astro Integration (Recommended)
-
-Use the integration for automatic setup and configuration:
-
-```js
-// astro.config.mjs
-import { defineConfig } from "astro/config";
-import themeToggle from "@sjohansson/astro-theme-toggle/integration";
-
-export default defineConfig({
-  integrations: [
-    themeToggle({
-      // Optional: inject theme initialization script globally
-      injectScript: true,
-      // Optional: when using data-attribute theming, make the injected FOUC
-      // script replay the attribute(s) before first paint. Match these to the
-      // component's `applyMode` / `attributeName` / `attributeCompanions`.
-      applyMode: "attribute",
-      attributeName: "data-theme",
-      attributeCompanions: true,
-    }),
-  ],
-});
-```
-
-Then use the component in your pages:
-
-```astro
----
-import { ThemeToggle } from '@sjohansson/astro-theme-toggle';
----
-
-<ThemeToggle
-  class="rounded-md border border-surface-3 bg-surface-1 px-3 py-2 text-surface-12 hover:bg-surface-2"
-/>
-```
-
-**Benefits of using the integration:**
-
-- Automatic theme initialization script (eliminates FOUC)
-- Better SSR handling
-- Configuration validation
-
-### As a Standalone Component
-
-For minimal setup, import and use directly:
-
-```astro
----
-import { ThemeToggle } from '@sjohansson/astro-theme-toggle';
----
-
-<ThemeToggle
-  class="rounded-md border border-surface-3 bg-surface-1 px-3 py-2"
-/>
-```
-
-#### Props
-
-| Prop    | Type     | Description          | Default |
-| ------- | -------- | -------------------- | ------- |
-| `class` | `string` | Optional CSS classes | `""`    |
-
-### ThemePreview
-
-A documentation component that displays all theme colors and tokens.
-
-```astro
----
-import { ThemePreview } from '@sjohansson/astro-theme-toggle';
----
-
-<!-- Show all themes -->
-<ThemePreview />
-
-<!-- Show specific theme -->
-<ThemePreview theme="dark" />
-```
-
-#### Props
-
-| Prop     | Type              | Description                 | Default        |
-| -------- | ----------------- | --------------------------- | -------------- |
-| `class`  | `string`          | Optional CSS classes        | `""`           |
-| `theme`  | `"all" \| string` | Theme id(s) to display      | `"all"`        |
-| `themes` | `ThemeConfig[]`   | Custom theme configurations | Default themes |
-## API
-
-### Integration Options
-
-| Option                | Type                                | Description                                                                                   | Default        |
-| --------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- | -------------- |
-| `injectScript`        | `boolean`                           | Inject theme initialization script in head                                                    | `false`        |
-| `applyMode`           | `"inline" \| "attribute" \| "both"` | When `attribute`/`both`, the injected script replays the theme data attribute(s) before paint | `"inline"`     |
-| `attributeName`       | `string`                            | Base data-attribute name the script replays (match the component)                             | `"data-theme"` |
-| `attributeCompanions` | `boolean`                           | Whether the script sets companion attributes on first visit                                   | `true`         |
-
-### Preventing a flash of the wrong theme
+## Preventing a flash of the wrong theme
 
 The integration's `injectScript` puts a small inline script (about 1 kB) in `<head>`. Before the page paints, it sets on
 `<html>` what the elements will set once they load:
@@ -409,100 +298,63 @@ The choices themselves are in `theme-family`, `theme-contrast`, `theme-variation
 `theme-mode`, and in `theme` when it is `light` or `dark`. They are written when the visitor picks something, not on page
 load.
 
-### Component Props
+### Integration options
 
-## Using CSS Custom Properties
+| Option                | Description                                          | Default        |
+| --------------------- | ---------------------------------------------------- | -------------- |
+| `injectScript`        | Add the script to every page                         | `false`        |
+| `applyMode`           | `inline`, `attribute`, or `both`. Match `apply-mode` | `"inline"`     |
+| `attributeName`       | Match `attribute-name`                               | `"data-theme"` |
+| `attributeCompanions` | Match `attribute-companions`                         | `true`         |
 
-The theme system exposes CSS custom properties that you can use in your styles:
+The integration only adds the script. It does not register the elements.
 
-## Styling
+## Translating the text
 
-```css
-.my-component {
-  /* Backgrounds */
-  background: var(--theme-bg-primary);
-
-  /* Text colors */
-  color: var(--theme-fg-primary);
-
-  /* Borders */
-  border: 1px solid var(--theme-border-default);
-
-  /* Interactive elements */
-  button {
-    background: var(--theme-interactive-default);
-  }
-
-  button:hover {
-    background: var(--theme-interactive-hover);
-  }
-
-  /* Semantic colors */
-  .success {
-    color: var(--theme-success);
-  }
-}
-```
-
-### Available CSS Variables
-
-#### Background Colors
-
-- `--theme-bg-primary` - Primary background
-- `--theme-bg-secondary` - Secondary background
-- `--theme-bg-tertiary` - Tertiary background
-
-#### Foreground Colors
-
-- `--theme-fg-primary` - Primary text
-- `--theme-fg-secondary` - Secondary text
-- `--theme-fg-tertiary` - Tertiary text
-
-#### Border Colors
-
-- `--theme-border-default` - Default border
-- `--theme-border-hover` - Hover state border
-- `--theme-border-focus` - Focus state border
-
-#### Interactive Colors
-
-- `--theme-interactive-default` - Default interactive elements
-- `--theme-interactive-hover` - Hover state
-- `--theme-interactive-active` - Active state
-- `--theme-interactive-disabled` - Disabled state
-
-#### Semantic Colors
-
-- `--theme-success` - Success messages
-- `--theme-warning` - Warning messages
-- `--theme-error` - Error messages
-- `--theme-info` - Info messages
-
-#### Sizing
-
-- `--theme-trigger-size` - Width/height of the trigger button (default `2.5rem`)
-- `--theme-trigger-icon-size` - Trigger icon size (default: half of `--theme-trigger-size`, i.e. `1.25rem`). Set the trigger size alone and the icon scales with it, staying centred; override this to tune the icon independently.
-
-```css
-/* Shrink the whole trigger — the icon scales and stays centred automatically */
-.theme-trigger {
-  --theme-trigger-size: 1.75rem;
-}
-```
-
-## Custom Theme Configuration
-
-You can define your own themes by creating a custom configuration:
+`<theme-toggle>` takes `label`, and `<theme-controller>` takes `labels`, a JSON object. Leave out what should stay in
+English:
 
 ```astro
 ---
-import { ThemeController, type ThemeConfig } from '@sjohansson/astro-theme-toggle';
+import type { ThemeControllerLabels } from "@sjohansson/astro-theme-toggle";
 
-const customThemes: ThemeConfig[] = [
+const labels: ThemeControllerLabels = {
+  trigger: "Tema", // the button
+  menu: "Välj tema", // the menu
+  // the groups
+  family: "Tema",
+  scheme: "Läge",
+  contrast: "Kontrast",
+  variation: "Färgseende",
+  // the options
+  system: "System",
+  light: "Ljust",
+  dark: "Mörkt",
+  normal: "Normal",
+  more: "Hög kontrast",
+  protanopia: "Protanopi", // color-vision options go by their id
+};
+---
+
+<theme-controller labels={JSON.stringify(labels)}></theme-controller>
+```
+
+Theme names come from `label` and `familyLabel` in your theme configurations.
+
+## Custom themes
+
+```astro
+---
+import type { ThemeConfig } from "@sjohansson/astro-theme-toggle";
+
+const themes: ThemeConfig[] = [
   {
-    mode: "light",
-    label: "Light Mode",
-    description: "My custom light theme",
+    id: "forest-light",
+    family: "forest",
+    familyLabel: "Forest",
+    scheme: "light",
+    label: "Light",
+    description: "Green on white",
     colors: {
       background: {
         primary: "#ffffff",
@@ -533,20 +385,65 @@ const customThemes: ThemeConfig[] = [
       },
     },
   },
-  // Add more themes...
+  // forest-dark, with the same family and scheme: "dark"
 ];
 ---
 
-<ThemeController themes={customThemes} />
+<theme-controller themes={JSON.stringify(themes)}></theme-controller>
 ```
 
-## TypeScript Support
+Give each family a light and a dark theme. Add `contrast: "more"` or `variation: "protanopia"` to a theme that is made for
+high contrast or for a type of color vision. `allBundledThemes` has three families to start from: `kawaiiThemes`,
+`lessIsMoreThemes`, and `seventiesThemes`.
 
-The package exports TypeScript types for full type safety:
+## CSS custom properties
 
-```typescript
-import type { ThemeConfig, ThemeColors, ThemeControllerProps } from "@sjohansson/astro-theme-toggle";
+### Background Colors
+
+- `--theme-bg-primary` - Primary background
+- `--theme-bg-secondary` - Secondary background
+- `--theme-bg-tertiary` - Tertiary background
+
+### Foreground Colors
+
+- `--theme-fg-primary` - Primary text
+- `--theme-fg-secondary` - Secondary text
+- `--theme-fg-tertiary` - Tertiary text
+
+### Border Colors
+
+- `--theme-border-default` - Default border
+- `--theme-border-hover` - Hover state border
+- `--theme-border-focus` - Focus state border
+
+### Interactive Colors
+
+- `--theme-interactive-default` - Default interactive elements
+- `--theme-interactive-hover` - Hover state
+- `--theme-interactive-active` - Active state
+- `--theme-interactive-disabled` - Disabled state
+
+### Semantic Colors
+
+- `--theme-success` - Success messages
+- `--theme-warning` - Warning messages
+- `--theme-error` - Error messages
+- `--theme-info` - Info messages
+
+### Sizing
+
+- `--theme-trigger-size` - Width/height of the trigger button (default `2.5rem`)
+- `--theme-trigger-icon-size` - Trigger icon size (default: half of `--theme-trigger-size`, i.e. `1.25rem`). Set the trigger size alone and the icon scales with it, staying centred; override this to tune the icon independently.
+
+```css
+/* Shrink the whole trigger — the icon scales and stays centred automatically */
+.theme-trigger {
+  --theme-trigger-size: 1.75rem;
+}
 ```
+
+Classes: `.theme-trigger` (the button), `.theme-panel` (the menu), and `.theme-option-btn` (an option, `.active` when
+picked).
 
 ## Accessibility
 
@@ -557,52 +454,16 @@ import type { ThemeConfig, ThemeColors, ThemeControllerProps } from "@sjohansson
 - Visible focus indicators
 - Respects `prefers-color-scheme` and `prefers-contrast` media queries
 
-## Styling
+## TypeScript
 
-### Tailwind CSS 4
-
-Works seamlessly with Tailwind CSS 4 utility classes:
-
-```astro
-<ThemeController 
-  class="rounded-lg shadow-lg border-2"
-/>
-```
-
-### Custom CSS
-
-Target the built-in selectors for custom styling:
-
-```css
-.theme-controller {
-  /* Container */
-}
-
-.theme-trigger {
-  /* The single icon button */
-}
-
-.theme-panel {
-  /* The expandable options panel */
-}
-
-.theme-option-btn {
-  /* Individual theme option buttons */
-}
-```
+`ThemeConfig`, `ThemeColors`, `ThemeChangeDetail`, `ThemeControllerLabels`, and the other types are exported from
+`@sjohansson/astro-theme-toggle`.
 
 ## Development
 
 ```bash
 pnpm dev        # Rebuild on changes
 pnpm test       # Run package tests
-pnpm build      # Emit ESM, types, and copy .astro assets to dist/
+pnpm build      # Emit ESM and types to dist/
 pnpm clean      # Remove build output
 ```
-
-This package is designed to stay self-contained and publish-ready—no cross-package dependencies are required.
-
-## Learn More
-
-- [Integration Guide](../../INTEGRATION_GUIDE.md) - Detailed guide on using as integration vs component
-- [Packaging Guide](../../PACKAGING_GUIDE.md) - Architecture and best practices
