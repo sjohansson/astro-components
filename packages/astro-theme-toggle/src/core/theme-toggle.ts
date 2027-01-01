@@ -3,7 +3,9 @@
  *
  * Framework-agnostic Web Component. Works in any HTML page. Follows the OS
  * preference, also when it changes, until the visitor clicks; the choice is then
- * stored and used from there on.
+ * stored and used from there on. Shares that choice with <theme-controller>.
+ *
+ * @fires theme-change - On `document`, when the visitor clicks.
  *
  * @example
  * ```html
@@ -19,9 +21,16 @@
  * @attr {string} attribute-companions - 'false' to disable the derived
  *   data-*-scheme companion attribute (default: enabled).
  */
-import type { ToggleApplyMode } from "../types";
+import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting, ToggleApplyMode } from "../types";
+import {
+  announceThemeChange,
+  applySchemeClasses,
+  readSchemeSetting,
+  THEME_CHANGE_EVENT,
+  writeSchemeSetting,
+} from "./shared-state";
 import { SSRSafeHTMLElement } from "./ssr-base";
-import { readStored, removeStored, writeStored } from "./storage";
+import { removeStored, writeStored } from "./storage";
 
 export class ThemeToggleElement extends SSRSafeHTMLElement {
   private button: HTMLButtonElement | null = null;
@@ -30,7 +39,7 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   /** Last data-attribute base name applied, so we can clean it up if it changes. */
   private lastAttributeName: string | undefined;
   /** What the visitor picked on this page, for when it cannot be stored. */
-  private choice: string | undefined;
+  private choice: ThemeSchemeSetting = "system";
   /** Kept so the listener can be released: matchMedia() returns a new object each call. */
   private systemQuery: MediaQueryList | undefined;
 
@@ -56,6 +65,7 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     this.button?.addEventListener("click", this.handleClick);
     // Support Astro View Transitions if available
     document.addEventListener("astro:after-swap", this.reinit);
+    document.addEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
     this.systemQuery = window.matchMedia("(prefers-color-scheme: dark)");
     this.systemQuery.addEventListener("change", this.handleSystemChange);
   }
@@ -63,6 +73,7 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   disconnectedCallback(): void {
     this.button?.removeEventListener("click", this.handleClick);
     document.removeEventListener("astro:after-swap", this.reinit);
+    document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
     this.systemQuery?.removeEventListener("change", this.handleSystemChange);
     this.systemQuery = undefined;
   }
@@ -97,9 +108,20 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   };
 
   private readonly handleClick = (): void => {
-    this.choice = this.getTheme() === "dark" ? "light" : "dark";
-    writeStored("theme", this.choice);
-    this.applyTheme(this.choice);
+    const scheme = this.getTheme() === "dark" ? "light" : "dark";
+    this.choice = scheme;
+    writeSchemeSetting(scheme);
+    this.applyTheme(scheme);
+    announceThemeChange({ source: this, scheme });
+  };
+
+  /** Another element on the page changed the theme. */
+  private readonly handleThemeChange = (event: CustomEvent<ThemeChangeDetail>): void => {
+    const { source, scheme } = event.detail;
+    if (source !== this) {
+      this.choice = scheme;
+      this.applyTheme(this.getTheme());
+    }
   };
 
   /** Re-apply when the OS switches. A choice by the visitor wins, see getTheme(). */
@@ -107,10 +129,10 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     this.applyTheme(this.getTheme());
   };
 
-  private getTheme(): string {
-    const stored = readStored("theme") ?? this.choice;
-    if (stored) {
-      return stored;
+  private getTheme(): ThemeScheme {
+    const setting = readSchemeSetting() ?? this.choice;
+    if (setting !== "system") {
+      return setting;
     }
     if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
       return "dark";
@@ -118,10 +140,12 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     return "light";
   }
 
-  private applyTheme(theme: string): void {
+  private applyTheme(theme: ThemeScheme): void {
     const root = document.documentElement;
     const isDark = theme === "dark";
     const mode = this.applyMode;
+
+    applySchemeClasses(theme);
 
     // `.dark` class — kept for 'class' and 'both' modes.
     if (mode === "class" || mode === "both") {
@@ -132,7 +156,10 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
 
     // Data attribute(s) — set for 'attribute' and 'both' modes.
     if (mode === "attribute" || mode === "both") {
-      this.applyDataAttributes(theme);
+      // A controller sets the same attributes with the full theme id, so leave them to it.
+      if (!document.querySelector('theme-controller:is([apply-mode="attribute"], [apply-mode="both"])')) {
+        this.applyDataAttributes(theme);
+      }
     } else {
       this.removeDataAttributes();
     }
