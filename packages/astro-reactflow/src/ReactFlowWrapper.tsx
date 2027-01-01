@@ -409,34 +409,43 @@ function ReactFlowWrapperInner({
     [interactive, setEdges],
   );
 
+  // Pending focus-mode step. Cleared on unmount and when the mode is toggled again.
+  const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
+
   const toggleFocusMode = useCallback(() => {
+    clearTimeout(focusTimer.current);
     if (!isFocusMode) {
       setSavedViewport(getViewport());
-      document.body.style.overflow = "hidden";
       setIsFocusMode(true);
       // Fit once the container has settled into fixed positioning (250ms anim).
-      setTimeout(() => {
+      focusTimer.current = setTimeout(() => {
         // A `%` string, not a bare number: React Flow 13 reads unitless padding
         // as px, 12 as a zoom ratio. 6.5% per side matches 12's old `0.15`.
         fitViewFn({ padding: "6.5%", duration: 400 });
       }, 100);
     } else {
-      document.body.style.overflow = "";
       if (savedViewport) {
         setViewport(savedViewport, { duration: 300 });
       }
-      setTimeout(() => {
+      focusTimer.current = setTimeout(() => {
         setIsFocusMode(false);
       }, 50);
     }
   }, [isFocusMode, getViewport, setViewport, fitViewFn, savedViewport]);
 
-  // Restore body scroll if we unmount while in focus mode.
+  // Lock page scroll only while in focus mode, and put back the value the page
+  // had: another component, such as an open dialog, may hold its own lock.
   useEffect(() => {
+    if (!isFocusMode) {
+      return;
+    }
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previous;
     };
-  }, []);
+  }, [isFocusMode]);
 
   // Esc exits focus mode.
   useEffect(() => {
