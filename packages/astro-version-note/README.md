@@ -63,7 +63,7 @@ note connects, so the panel shows unstyled until the script runs:
 ## Behaviour
 
 - Starts collapsed. Any element with `aria-controls` naming the note's `id` toggles it, and gets `aria-expanded` kept in
-  step. The close button inside collapses it.
+  step. The close button inside collapses it, and so does Escape while focus is in the panel or on its toggle.
 - Focus moves to the close button when the toggle had focus, and back to the toggle on close.
 - `open` reflects the state. Each change fires a bubbling `version-note-toggle` event with `detail.open`.
 - While collapsed the panel is `visibility: hidden`, so its close button is out of the tab order.

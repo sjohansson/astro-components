@@ -4,7 +4,7 @@
  * Framework-agnostic Web Component, Light DOM. It shows a version (usually a
  * short commit hash) and a build time, starts collapsed, and expands when a
  * button whose `aria-controls` names the note's `id` is pressed. The close
- * button inside collapses it again. The `open` attribute holds the state, and
+ * button inside, or Escape, collapses it again. The `open` attribute holds the state, and
  * each change is announced with a bubbling `version-note-toggle` event.
  *
  * @example
@@ -60,9 +60,17 @@ export class VersionNoteElement extends SSRSafeHTMLElement {
     const target = event.target as Element | null;
     const close = target?.closest("[data-version-note-close]");
     if (!close || !this.contains(close)) return;
-    const hadFocus = this.contains(document.activeElement);
-    this.hide();
-    if (hadFocus) this.controllers()[0]?.focus();
+    this.close();
+  };
+
+  // Escape closes the panel from inside it or from its toggle, and leaves the key alone everywhere else.
+  private readonly onKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape" || event.defaultPrevented || !this.open) return;
+    const target = event.target as Element | null;
+    const controller = target?.closest("[aria-controls]");
+    if (!this.contains(target) && !(controller && this.isControlledBy(controller))) return;
+    event.preventDefault();
+    this.close();
   };
 
   private readonly onDocumentClick = (event: Event): void => {
@@ -89,12 +97,14 @@ export class VersionNoteElement extends SSRSafeHTMLElement {
     this.syncControllers();
     this.addEventListener("click", this.onClick);
     document.addEventListener("click", this.onDocumentClick);
+    document.addEventListener("keydown", this.onKeydown);
     document.addEventListener("astro:after-swap", this.onAfterSwap);
   }
 
   disconnectedCallback(): void {
     this.removeEventListener("click", this.onClick);
     document.removeEventListener("click", this.onDocumentClick);
+    document.removeEventListener("keydown", this.onKeydown);
     document.removeEventListener("astro:after-swap", this.onAfterSwap);
   }
 
@@ -133,6 +143,13 @@ export class VersionNoteElement extends SSRSafeHTMLElement {
 
   toggle(): void {
     this.open = !this.open;
+  }
+
+  /** Collapses the panel and, when focus was inside it, hands focus back to the toggle. */
+  private close(): void {
+    const hadFocus = this.contains(document.activeElement);
+    this.hide();
+    if (hadFocus) this.controllers()[0]?.focus();
   }
 
   private isControlledBy(element: Element): boolean {
