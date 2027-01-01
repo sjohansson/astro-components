@@ -1,5 +1,6 @@
 export { countsFor, type VoteAttributes, type VoteCounts, type VoteData, voteAttributes } from "./data";
 export { DEFAULT_LABELS, type VoteMarkupOptions, voteButtonsHTML } from "./markup";
+export { VOTE_BUTTONS_STYLES } from "./styles";
 export {
   type BuiltInTransport,
   type ConfigureVotesOptions,
@@ -9,7 +10,12 @@ export {
   type VoteSend,
   type VoteTransport,
 } from "./transport";
-export { registerVoteButtons, VoteButtonsElement, type VoteChangeDetail } from "./vote-buttons";
+export {
+  type RegisterVoteButtonsOptions,
+  registerVoteButtons,
+  VoteButtonsElement,
+  type VoteChangeDetail,
+} from "./vote-buttons";
 export {
   DEFAULT_EVENT_NAME,
   DEFAULT_PROPERTY_NAME,

@@ -9,6 +9,7 @@ import type {
   ThemeScheme,
 } from "../types";
 import { SSRSafeHTMLElement } from "./ssr-base";
+import { readStored, removeStored, writeStored } from "./storage";
 
 /** The explicit label position, or the default for the panel direction: below when horizontal, right when vertical. */
 function effectiveLabelPosition(labelPos: string, direction: string): string {
@@ -266,36 +267,35 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   // ── Preferences ──
 
   private restorePreferences(): void {
-    if (typeof localStorage === "undefined") {
-      return;
-    }
+    // Without a stored value, keep the current one: storage may be blocked.
     // Family
-    this.currentFamily = localStorage.getItem("theme-family") || this.families[0]?.id || "default";
+    this.currentFamily = readStored("theme-family") || this.currentFamily;
     if (!this.families.some((f) => f.id === this.currentFamily)) {
       this.currentFamily = this.families[0]?.id || "default";
     }
     // Axes — validate against allow-lists; any stale legacy value resets.
-    const schemeRaw = localStorage.getItem("theme-scheme") ?? localStorage.getItem("theme-mode");
+    const schemeRaw = readStored("theme-scheme") ?? readStored("theme-mode") ?? this.currentScheme;
     this.currentScheme = oneOf(schemeRaw, ["system", "light", "dark"], "system");
     // Contrast was persisted by storePreferences() but never restored here, so it
     // fell back to the OS prefers-contrast on every reinit / view transition —
     // flipping to high-contrast on devices that report increased contrast.
-    this.currentContrast = oneOf(localStorage.getItem("theme-contrast"), ["system", "normal", "more"], "system");
-    const v = localStorage.getItem("theme-variation") || "normal";
+    this.currentContrast = oneOf(
+      readStored("theme-contrast") ?? this.currentContrast,
+      ["system", "normal", "more"],
+      "system",
+    );
+    const v = readStored("theme-variation") || this.currentVariation;
     this.currentVariation = v === "normal" || this.variations.includes(v) ? v : "normal";
   }
 
   private storePreferences(): void {
-    if (typeof localStorage === "undefined") {
-      return;
-    }
-    localStorage.setItem("theme-family", this.currentFamily);
-    localStorage.setItem("theme-scheme", this.currentScheme);
-    localStorage.setItem("theme-contrast", this.currentContrast);
-    localStorage.setItem("theme-variation", this.currentVariation);
+    writeStored("theme-family", this.currentFamily);
+    writeStored("theme-scheme", this.currentScheme);
+    writeStored("theme-contrast", this.currentContrast);
+    writeStored("theme-variation", this.currentVariation);
     // Derived scheme mirror — kept for the FOUC base script's `scheme-*` class
     // path and `<theme-toggle>` coexistence.
-    localStorage.setItem("theme-mode", this.currentScheme);
+    writeStored("theme-mode", this.currentScheme);
   }
 
   // ── System preference ──
@@ -494,20 +494,17 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
    * <theme-toggle>.
    */
   private storeAttributeState(base: string, state: ThemeAttrState): void {
-    if (typeof localStorage === "undefined") {
-      return;
-    }
-    localStorage.setItem("theme-attr-name", base);
-    localStorage.setItem("theme-resolved-id", state.id);
-    localStorage.setItem("theme-resolved-family", state.family);
-    localStorage.setItem("theme-resolved-scheme", state.scheme);
-    localStorage.setItem("theme-resolved-contrast", state.contrast);
+    writeStored("theme-attr-name", base);
+    writeStored("theme-resolved-id", state.id);
+    writeStored("theme-resolved-family", state.family);
+    writeStored("theme-resolved-scheme", state.scheme);
+    writeStored("theme-resolved-contrast", state.contrast);
     if (state.variation && state.variation !== "normal") {
-      localStorage.setItem("theme-resolved-variation", state.variation);
+      writeStored("theme-resolved-variation", state.variation);
     } else {
-      localStorage.removeItem("theme-resolved-variation");
+      removeStored("theme-resolved-variation");
     }
-    localStorage.setItem("theme-attr-companions", this.attributeCompanions ? "1" : "0");
+    writeStored("theme-attr-companions", this.attributeCompanions ? "1" : "0");
   }
 
   // ── Panel ──
