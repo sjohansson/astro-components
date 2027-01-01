@@ -36,6 +36,7 @@ It registers `<vote-buttons>` on every page and sets the transport. Options:
 | ----------- | --------- | ------------------------------------------------------------- |
 | `transport` | `"umami"` | `"umami"` calls `window.umami.track`. `"none"` sends nothing. |
 | `eventName` | `"vote"`  | Analytics event name. Must match `--event` on the sync.       |
+| `styles`    | `true`    | Bundle the default styles. `false` to bring your own.         |
 
 ### 2. Commit an empty data file
 
@@ -58,7 +59,8 @@ const attrs = voteAttributes(votes, post.data.slug);
 <vote-buttons {...attrs} set:html={voteButtonsHTML(attrs)}></vote-buttons>
 ```
 
-`set:html` is optional. It renders the buttons into the static HTML so nothing shifts when the element upgrades.
+`set:html` is optional. It renders the buttons into the static HTML, styled by the integration's CSS, so nothing shifts
+when the element upgrades.
 
 Attributes:
 
