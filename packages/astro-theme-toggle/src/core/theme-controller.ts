@@ -91,6 +91,9 @@ interface ThemeAttrState {
  *   data-*-family / data-*-scheme / data-*-contrast / data-*-variation
  *   companion attributes (default: enabled).
  *
+ * The panel is a menu: arrow keys, Home and End move between options, Enter or
+ * Space picks one, Escape or Tab closes it.
+ *
  * @fires theme-change - On `document`, when the visitor picks an option or a `set*()` method is called.
  *
  * @cssprop --theme-controller-label-font-size - Label text size (default 0.75rem)
@@ -153,6 +156,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     document.removeEventListener("astro:after-swap", this.reinit);
     document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
     document.removeEventListener("click", this.handleOutsideClick);
+    this.removeEventListener("keydown", this.handleKeydown);
     window.removeEventListener("resize", this.handleResize);
     for (const mq of this.mediaQueries) {
       mq.removeEventListener("change", this.handleSystemChange);
@@ -558,7 +562,58 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private togglePanel(): void {
     this.isOpen = !this.isOpen;
     this.showPanelState();
+    if (this.isOpen) {
+      (this.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ?? this.menuItems()[0])?.focus();
+    }
   }
+
+  private menuItems(): HTMLElement[] {
+    return [...this.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+  }
+
+  /** Keyboard support for the menu, as in the ARIA menu button pattern. */
+  private readonly handleKeydown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    const { key } = event;
+    if (!this.isOpen) {
+      if (key === "ArrowDown" || key === "ArrowUp") {
+        event.preventDefault();
+        this.togglePanel();
+      }
+      return;
+    }
+    if (key === "Escape") {
+      event.preventDefault();
+      this.closePanel();
+      this.querySelector<HTMLElement>("[data-theme-trigger]")?.focus();
+      return;
+    }
+    if (key === "Tab") {
+      // Options are not tab stops, so leave from the trigger: Tab goes on to
+      // what follows the element, Shift+Tab to what precedes it.
+      this.querySelector<HTMLElement>("[data-theme-trigger]")?.focus();
+      this.closePanel();
+      return;
+    }
+
+    const items = this.menuItems();
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const targets: Record<string, number> = {
+      ArrowDown: index + 1,
+      ArrowRight: index + 1,
+      ArrowUp: index < 0 ? -1 : index - 1,
+      ArrowLeft: index < 0 ? -1 : index - 1,
+      Home: 0,
+      End: -1,
+    };
+    const target = targets[key];
+    if (target !== undefined) {
+      event.preventDefault();
+      items.at(target % items.length)?.focus();
+    }
+  };
 
   /** Reflect `isOpen` on the panel and the trigger. */
   private showPanelState(): void {
@@ -711,6 +766,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       );
     }
 
+    this.addEventListener("keydown", this.handleKeydown);
+
     // Outside click
     document.addEventListener("click", this.handleOutsideClick);
 
@@ -826,7 +883,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private optionButton(attr: string, rawValue: string, rawLabel: string, iconSvg: string): string {
     const value = escapeHtml(rawValue);
     const label = escapeHtml(rawLabel);
-    return `<button type="button" class="theme-option-btn" role="menuitemradio" aria-checked="false"
+    return `<button type="button" class="theme-option-btn" role="menuitemradio" tabindex="-1" aria-checked="false"
       ${attr}="${value}" aria-label="${label}" title="${label}">
       ${this.svgWrap(iconSvg, 'class="option-icon"')}
       ${this.showLabels ? `<span class="option-label">${label}</span>` : ""}
@@ -835,8 +892,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
   /** Build a labelled section wrapping a row of option buttons. */
   private panelSection(label: string, optionsHtml: string, extraClass = ""): string {
-    return `<div class="panel-section ${extraClass}">
-        <div class="section-label">${label}</div>
+    return `<div class="panel-section ${extraClass}" role="group" aria-label="${label}">
+        <div class="section-label" aria-hidden="true">${label}</div>
         <div class="section-options">${optionsHtml}</div>
       </div>`;
   }
@@ -866,7 +923,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         .map((fam) => {
           const id = escapeHtml(fam.id);
           const label = escapeHtml(fam.label);
-          return `<button type="button" class="theme-option-btn family-btn" role="menuitemradio" aria-checked="false"
+          return `<button type="button" class="theme-option-btn family-btn" role="menuitemradio" tabindex="-1" aria-checked="false"
               data-family-option="${id}" aria-label="${label}" title="${label}">
               <span class="option-swatch" data-family-swatch="${id}"></span>
               ${this.showLabels ? `<span class="option-label">${label}</span>` : ""}
@@ -905,11 +962,11 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       sections.push(this.panelSection("Color vision", variationButtons));
     }
 
-    const panelContent = sections.join('<div class="panel-divider"></div>');
+    const panelContent = sections.join('<div class="panel-divider" role="separator"></div>');
 
     this.innerHTML = `
       <div class="theme-controller-inner">
-        <button type="button" class="theme-trigger" aria-label="Toggle theme menu" aria-expanded="false" data-theme-trigger>
+        <button type="button" class="theme-trigger" aria-label="Toggle theme menu" aria-haspopup="menu" aria-expanded="false" data-theme-trigger>
           ${triggerIcons}
         </button>
         <div class="theme-panel" role="menu" aria-label="Theme selection">
@@ -1063,6 +1120,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     .theme-panel.open {
       opacity: 1;
       visibility: visible;
+      /* Visible at once, or the option could not take focus on opening. */
+      transition: opacity 0.2s ease, transform 0.2s ease;
     }
     /* Vertical expand: end = below trigger, start = above trigger */
     [data-direction="vertical"][data-side="end"] .theme-panel {
