@@ -219,6 +219,25 @@ the `.dark` class on `<html>`. It supports the same data-attribute opt-in via
 | `attribute-name`       | string (coerced to `data-…`)       | `data-theme` |
 | `attribute-companions` | `true` \| `false` (sets `-scheme`) | `true`       |
 
+### Using both, and reacting to changes
+
+`<theme-toggle>` and `<theme-controller>` share one stored choice, so you can use either or both, on the same page or on
+different pages. Both set `scheme-light` or `scheme-dark` on `<html>`, and `.dark` when dark (except in pure `attribute`
+mode).
+
+When the visitor picks something, or a script calls a `set*()` method of the controller, `theme-change` fires on
+`document`:
+
+```ts
+document.addEventListener("theme-change", ({ detail }) => {
+  // detail.scheme is the setting: "system", "light" or "dark".
+  // The controller also sends detail.contrast, detail.variation and detail.family.
+  const isDark = document.documentElement.classList.contains("scheme-dark");
+});
+```
+
+It does not fire on page load, or when the OS switches while the theme follows it.
+
 ### As an Astro Integration (Recommended)
 
 Use the integration for automatic setup and configuration:
@@ -342,8 +361,9 @@ attribute/both mode: `theme-attr-name`, `theme-resolved-id`,
 `theme-resolved-family`, `theme-resolved-scheme`, `theme-resolved-contrast`,
 `theme-resolved-variation`, `theme-attr-companions`. The controller also stores
 the raw axis selections `theme-family` / `theme-scheme` / `theme-contrast` /
-`theme-variation`, plus a `theme-mode` mirror of the scheme axis for the base
-script and `<theme-toggle>` interop.
+`theme-variation`. Both elements write the scheme to `theme-scheme` and `theme-mode`,
+and to `theme` when it is `light` or `dark`. Raw selections are written when the
+visitor picks something, not on page load.
 
 > **System-mode caveat:** when an axis is following the OS (`scheme` or
 > `contrast` set to `system`), the script recomputes that axis live from

@@ -2,12 +2,20 @@ import { clearThemeColors, defaultThemes, groupByFamily, resolveAxes, resolveThe
 import type {
   ThemeApplyMode,
   ThemeAxis,
+  ThemeChangeDetail,
   ThemeConfig,
-  ThemeContrast,
+  ThemeContrastSetting,
   ThemeFamily,
   ThemePreset,
-  ThemeScheme,
+  ThemeSchemeSetting,
 } from "../types";
+import {
+  announceThemeChange,
+  applySchemeClasses,
+  readSchemeSetting,
+  THEME_CHANGE_EVENT,
+  writeSchemeSetting,
+} from "./shared-state";
 import { SSRSafeHTMLElement } from "./ssr-base";
 import { readStored, removeStored, writeStored } from "./storage";
 
@@ -18,11 +26,6 @@ function effectiveLabelPosition(labelPos: string, direction: string): string {
   }
   return direction === "horizontal" ? "below" : "right";
 }
-
-/** A scheme choice: follow the OS, or a fixed scheme. */
-type SchemeSetting = "system" | ThemeScheme;
-/** A contrast choice: follow the OS, or a fixed contrast. */
-type ContrastSetting = "system" | ThemeContrast;
 
 /** Return `value` when it is one of `allowed`, else `fallback`. */
 function oneOf<T extends string>(value: string | null | undefined, allowed: readonly T[], fallback: T): T {
@@ -78,6 +81,8 @@ interface ThemeAttrState {
  *   data-*-family / data-*-scheme / data-*-contrast / data-*-variation
  *   companion attributes (default: enabled).
  *
+ * @fires theme-change - On `document`, when the visitor picks an option or a `set*()` method is called.
+ *
  * @cssprop --theme-controller-label-font-size - Label text size (default 0.75rem)
  * @cssprop --theme-controller-label-font-family - Label font family (default inherit)
  * @cssprop --theme-controller-label-font-weight - Label font weight (default 500)
@@ -93,8 +98,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private currentFamily = "";
   // Three independent selection axes. "system" follows the OS where a signal
   // exists (scheme, contrast); color-vision has no OS signal so it is explicit.
-  private currentScheme: SchemeSetting = "system";
-  private currentContrast: ContrastSetting = "system";
+  private currentScheme: ThemeSchemeSetting = "system";
+  private currentContrast: ThemeContrastSetting = "system";
   private currentVariation = "normal";
   private resizeTimer: ReturnType<typeof setTimeout> | undefined;
   /** Media queries we hold `change` listeners on, kept so they can be released. */
@@ -126,10 +131,12 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     this.bindEvents();
 
     document.addEventListener("astro:after-swap", this.reinit);
+    document.addEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
   }
 
   disconnectedCallback(): void {
     document.removeEventListener("astro:after-swap", this.reinit);
+    document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
     document.removeEventListener("click", this.handleOutsideClick);
     window.removeEventListener("resize", this.handleResize);
     for (const mq of this.mediaQueries) {
@@ -274,8 +281,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       this.currentFamily = this.families[0]?.id || "default";
     }
     // Axes — validate against allow-lists; any stale legacy value resets.
-    const schemeRaw = readStored("theme-scheme") ?? readStored("theme-mode") ?? this.currentScheme;
-    this.currentScheme = oneOf(schemeRaw, ["system", "light", "dark"], "system");
+    this.currentScheme = readSchemeSetting() ?? this.currentScheme;
     // Contrast was persisted by storePreferences() but never restored here, so it
     // fell back to the OS prefers-contrast on every reinit / view transition —
     // flipping to high-contrast on devices that report increased contrast.
@@ -290,13 +296,40 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
   private storePreferences(): void {
     writeStored("theme-family", this.currentFamily);
-    writeStored("theme-scheme", this.currentScheme);
     writeStored("theme-contrast", this.currentContrast);
     writeStored("theme-variation", this.currentVariation);
-    // Derived scheme mirror — kept for the FOUC base script's `scheme-*` class
-    // path and `<theme-toggle>` coexistence.
-    writeStored("theme-mode", this.currentScheme);
+    writeSchemeSetting(this.currentScheme);
   }
+
+  /** Apply, remember and announce a selection made by the visitor or through the public API. */
+  private commitSelection(): void {
+    this.applyCurrentSelection();
+    this.storePreferences();
+    announceThemeChange({
+      source: this,
+      scheme: this.currentScheme,
+      contrast: this.currentContrast,
+      variation: this.currentVariation,
+      family: this.currentFamily,
+    });
+  }
+
+  /** Another element on the page changed the theme. */
+  private readonly handleThemeChange = (event: CustomEvent<ThemeChangeDetail>): void => {
+    const { source, scheme, contrast, variation, family } = event.detail;
+    if (source === this) {
+      return;
+    }
+    this.currentScheme = scheme;
+    this.currentContrast = contrast ?? this.currentContrast;
+    if (variation === "normal" || (variation && this.variations.includes(variation))) {
+      this.currentVariation = variation;
+    }
+    if (family && this.families.some((f) => f.id === family)) {
+      this.currentFamily = family;
+    }
+    this.applyCurrentSelection();
+  };
 
   // ── System preference ──
 
@@ -340,8 +373,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       root.classList.remove(`theme-${t.id}`);
     }
     root.classList.add(`theme-${resolvedId}`);
-    root.classList.remove("scheme-light", "scheme-dark");
-    root.classList.add(`scheme-${effScheme}`);
+    applySchemeClasses(effScheme);
     for (const fam of this.families) {
       root.classList.remove(`family-${fam.id}`);
     }
@@ -350,6 +382,12 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     }
 
     const mode = this.applyMode;
+
+    // `.dark` follows along so class-based dark styles match, except in pure
+    // attribute mode, which leaves that class to the site.
+    if (mode !== "attribute") {
+      root.classList.toggle("dark", effScheme === "dark");
+    }
 
     // Inline custom properties — cleared in pure attribute mode so stale inline
     // vars don't beat attribute-driven CSS.
@@ -378,7 +416,6 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
     this.updateTriggerIcon(effScheme);
     this.updateActiveStates();
-    this.storePreferences();
   }
 
   /** Show the trigger glyph for the active scheme, or the system glyph when fully system. */
@@ -620,7 +657,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         "click",
         () => {
           this.currentFamily = btn.dataset["familyOption"] || this.currentFamily;
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
@@ -633,7 +670,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         "click",
         () => {
           this.currentScheme = oneOf(btn.dataset["schemeOption"], ["system", "light", "dark"], this.currentScheme);
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
@@ -647,7 +684,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
             ["system", "normal", "more"],
             this.currentContrast,
           );
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
@@ -657,7 +694,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         "click",
         () => {
           this.currentVariation = btn.dataset["variationOption"] || this.currentVariation;
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
@@ -749,7 +786,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       : `<path d="M17 12.5A7.5 7.5 0 1 1 7.5 3a6 6 0 0 0 9.5 9.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
   }
 
-  private contrastIconSvg(value: ContrastSetting): string {
+  private contrastIconSvg(value: ThemeContrastSetting): string {
     if (value === "system") {
       return this.systemIconSvg();
     }
@@ -880,25 +917,25 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   /** Set the active family by ID. */
   setFamily(familyId: string): void {
     this.currentFamily = familyId;
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Set the scheme axis: 'system' | 'light' | 'dark'. */
-  setScheme(scheme: SchemeSetting): void {
+  setScheme(scheme: ThemeSchemeSetting): void {
     this.currentScheme = scheme;
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Set the contrast axis: 'system' | 'normal' | 'more'. */
-  setContrast(contrast: ContrastSetting): void {
+  setContrast(contrast: ThemeContrastSetting): void {
     this.currentContrast = contrast;
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Set the color-vision axis: 'normal' or a variation id (e.g. 'protanopia'). */
   setVariation(variation: string): void {
     this.currentVariation = variation || "normal";
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /**
@@ -929,7 +966,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         this.currentVariation = "normal";
       }
     }
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Get all available theme configs. */

@@ -1,0 +1,43 @@
+/**
+ * What <theme-toggle> and <theme-controller> have in common: one stored scheme
+ * setting, one set of classes on <html>, and an event that tells the other
+ * elements on the page about a change.
+ */
+import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting } from "../types";
+import { readStored, removeStored, writeStored } from "./storage";
+
+/** Dispatched on `document` when the visitor or a script picks a theme. */
+export const THEME_CHANGE_EVENT = "theme-change" as const;
+
+const isSchemeSetting = (value: string | null): value is ThemeSchemeSetting =>
+  value === "system" || value === "light" || value === "dark";
+
+/** The stored scheme setting, or null when the visitor has not picked one or storage is blocked. */
+export function readSchemeSetting(): ThemeSchemeSetting | null {
+  // `theme` is the only key that <theme-toggle> wrote in earlier versions.
+  const stored = readStored("theme-scheme") ?? readStored("theme-mode") ?? readStored("theme");
+  return isSchemeSetting(stored) ? stored : null;
+}
+
+/** Store the scheme setting under every key that the elements, the init script and site scripts read. */
+export function writeSchemeSetting(setting: ThemeSchemeSetting): void {
+  writeStored("theme-scheme", setting);
+  writeStored("theme-mode", setting);
+  // Site scripts expect `light` or `dark` here, or nothing when the theme follows the OS.
+  if (setting === "system") {
+    removeStored("theme");
+  } else {
+    writeStored("theme", setting);
+  }
+}
+
+/** Reflect the scheme as a `scheme-light` or `scheme-dark` class on <html>. */
+export function applySchemeClasses(scheme: ThemeScheme): void {
+  const { classList } = document.documentElement;
+  classList.toggle("scheme-light", scheme === "light");
+  classList.toggle("scheme-dark", scheme === "dark");
+}
+
+export function announceThemeChange(detail: ThemeChangeDetail): void {
+  document.dispatchEvent(new CustomEvent<ThemeChangeDetail>(THEME_CHANGE_EVENT, { detail }));
+}
