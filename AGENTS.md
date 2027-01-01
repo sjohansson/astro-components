@@ -17,6 +17,8 @@ packages/
   astro-votes/           # Like/dislike Web Component     (@sjohansson/astro-votes)
   astro-umami/           # Umami tracker + event relay    (@sjohansson/astro-umami)
   astro-plausible/       # Plausible tracker + event relay (@sjohansson/astro-plausible)
+shared/
+  analytics-relay/       # Relay and `init` CLI source that astro-umami and astro-plausible bundle
 examples/
   basic-usage/           # Example Astro site using all packages
   theming-showcase/      # Theme toggle showcase (inline colors)
@@ -181,6 +183,8 @@ pnpm changeset:publish   # build + publish to npm
 - No `.astro` files in `dist/` — components are Web Components or React components.
 - Each package uses `tsdown` (Rolldown-based) via the shared factory in `tsdown.package.config.ts`.
 - CSS files are emitted to `dist/assets/` with content hashing (Rolldown asset pipeline).
+- `shared/` holds source used by more than one package, imported by relative path. tsdown bundles it into each package,
+  so the packages stay free of dependencies on each other. A change there needs a changeset for every package that uses it.
 - `"astro"` is always externalized; package-specific externals are configured per package.
 
 ### Web Components
