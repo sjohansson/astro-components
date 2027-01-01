@@ -19,7 +19,8 @@ packages/
   astro-plausible/       # Plausible tracker + event relay (@sjohansson/astro-plausible)
 examples/
   basic-usage/           # Example Astro site using all packages
-  theming-showcase/      # Theme toggle showcase
+  theming-showcase/      # Theme toggle showcase (inline colors)
+  theming-showcase-attributes/ # Theme toggle showcase (data attributes, own CSS)
 .changeset/              # Changesets config (versioning & publishing)
 .github/workflows/       # CI/CD (GitHub Actions)
 .github/actions/         # Composite actions shared by the workflows
@@ -270,10 +271,11 @@ Pull requests are **squash merged only**: each PR becomes one commit on `main`, 
 
 GitHub Actions (`.github/workflows/`):
 
-- **ci.yml** — runs on push/PR to `main`:
+- **ci.yml** — runs on push to `main` and on every PR, stacked ones included:
   - `lint` job: Biome check + TypeScript typecheck (Node 26)
   - `test` job: Vitest run + coverage upload to Codecov (Node 26)
-  - `build` job: Build all packages, verify `dist/` directories exist (Node 26)
+  - `compat` job: tests, build and the built CLIs on Node 22 and 24, the other versions in `engines`
+  - `build` job: Build all packages, verify `dist/` directories exist, build the examples (Node 26)
 - **release.yml** — runs on push to `main`:
   - Changesets action: creates release PRs, or publishes to npm and then pushes a git tag and creates a GitHub
     release for each published package (Node 26). The action major must match the Changesets CLI major (action v2
