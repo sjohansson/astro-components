@@ -358,6 +358,25 @@ describe("<theme-controller> theme sources", () => {
     expect(el.getThemes()).toHaveLength(defaultThemes.length);
   });
 
+  it("falls back to the default themes when the themes JSON is not an array", () => {
+    const el = mount({ themes: '{"id":"light"}' });
+    expect(el.getThemes().length).toBe(defaultThemes.length);
+  });
+
+  it("shows theme data as text, whatever it contains", () => {
+    const [base] = defaultThemes;
+    const label = `Rock & "Roll" <img src=x>`;
+    const themes = ['quo"te', "plain"].map((id) => ({ ...base, id, family: id, familyLabel: label }));
+    const el = mount({ themes: JSON.stringify(themes), "show-labels": "" });
+
+    const button = q(el, "[data-family-option]");
+    expect(button.dataset.familyOption).toBe('quo"te');
+    expect(button.getAttribute("aria-label")).toBe(label);
+    expect(q(button, ".option-label").textContent).toBe(label);
+    expect(q(button, ".option-swatch").style.backgroundColor).not.toBe("");
+    expect(el.querySelector("img")).toBeNull();
+  });
+
   it("restricts to a single family via the family attribute", () => {
     const el = mount({ themes: multiFamilyThemes, family: "seventies" });
     expect(el.getFamilies()).toHaveLength(1);

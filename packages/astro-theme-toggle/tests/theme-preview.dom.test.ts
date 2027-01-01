@@ -121,6 +121,25 @@ describe("<theme-preview> filtering", () => {
     expect(el.querySelectorAll(".tp-theme-card")).toHaveLength(defaultThemes.length);
   });
 
+  it("shows theme data as text, whatever it contains", () => {
+    const [base] = defaultThemes;
+    const text = `Rock & "Roll" <img src=x>`;
+    const variants = ["a", "b"].map((id) => ({
+      ...base,
+      id,
+      family: id,
+      familyLabel: text,
+      label: text,
+      description: text,
+    }));
+    const el = mount({ themes: JSON.stringify(variants) });
+
+    expect(cardTitles(el)).toEqual([text, text]);
+    expect(el.querySelector(".tp-theme-desc")?.textContent).toBe(text);
+    expect(el.querySelector(".tp-family-name")?.textContent).toBe(text);
+    expect(el.querySelector("img")).toBeNull();
+  });
+
   it("filters to a single theme by id", () => {
     const target = seventiesThemes[1];
     const el = mount({ themes: JSON.stringify(seventiesThemes), theme: target?.id ?? "" });
