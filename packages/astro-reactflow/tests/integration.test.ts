@@ -113,8 +113,8 @@ describe("ReactFlow Integration", () => {
     ).rejects.toThrow(/@astrojs\/react/);
   });
 
-  it("injects the diagram stylesheets at page-ssr by default", async () => {
-    const integration = reactFlowIntegration();
+  it("injects the diagram stylesheets at page-ssr when injectStyles is true", async () => {
+    const integration = reactFlowIntegration({ injectStyles: true });
     const setup = integration.hooks["astro:config:setup"];
     if (!setup) throw new Error("setup hook missing");
 
@@ -133,8 +133,6 @@ describe("ReactFlow Integration", () => {
 
     expect(injected).toHaveLength(1);
     expect(injected[0]?.stage).toBe("page-ssr");
-    // `client:only` keeps the component out of the server graph, so these two
-    // imports are the only thing that gets the CSS into the build.
     expect(injected[0]?.content).toContain('import "@xyflow/react/dist/style.css";');
     expect(injected[0]?.content).toContain('import "@sjohansson/astro-reactflow/styles.css";');
   });
@@ -163,8 +161,8 @@ describe("ReactFlow Integration", () => {
     expect(include).toEqual(["@xyflow/react"]);
   });
 
-  it("skips style injection when injectStyles is false", async () => {
-    const integration = reactFlowIntegration({ injectStyles: false });
+  it("leaves the stylesheets to the pages with a diagram by default", async () => {
+    const integration = reactFlowIntegration();
     const setup = integration.hooks["astro:config:setup"];
     if (!setup) throw new Error("setup hook missing");
 

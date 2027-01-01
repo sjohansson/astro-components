@@ -46,7 +46,14 @@
   inset: 0;
   z-index: 9999;
   width: 100vw;
+  max-width: none;
   height: 100vh;
+  max-height: none;
+  /* Browsers give a popover margin, padding, a border, and a text color. */
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  border: 0;
   border-radius: 0;
   background-color: var(--arf-surface);
   animation: arf-focus-mode-in 0.25s ease-out;

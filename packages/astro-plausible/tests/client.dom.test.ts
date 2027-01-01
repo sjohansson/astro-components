@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startPlausible, track } from "../src/client";
+import { type PlausibleRequestPayload, startPlausible, track } from "../src/client";
+
 import { createRelay, DEFAULT_UPSTREAM } from "../src/relay";
 
 describe("startPlausible", () => {
@@ -11,7 +12,7 @@ describe("startPlausible", () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("ok", { status: 202 }));
     vi.stubGlobal("fetch", fetchMock);
     const customProperties = vi.fn(() => ({ tier: "pro" }));
-    const transformRequest = vi.fn((payload: Record<string, unknown>) => ({ ...payload, changed: true }));
+    const transformRequest = vi.fn((payload: PlausibleRequestPayload) => ({ ...payload, changed: true }));
 
     startPlausible({
       domain: "example.com",
