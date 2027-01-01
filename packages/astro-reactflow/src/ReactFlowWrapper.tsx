@@ -308,9 +308,10 @@ const keepTabInside = (event: KeyboardEvent, dialog: HTMLElement): void => {
     (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
   );
   const leavingFrom = event.shiftKey ? stops[0] : stops.at(-1);
-  // A zoom button is disabled at its limit, and a disabled button loses focus to the body.
-  const lostFocus = !document.activeElement || document.activeElement === document.body;
-  if (lostFocus || document.activeElement === leavingFrom) {
+  const active = document.activeElement;
+  // A zoom button is disabled at its limit. It then loses focus to the body, but only on the browser's next frame.
+  const lostFocus = !active || active === document.body || active.matches(":disabled");
+  if (lostFocus || active === leavingFrom) {
     event.preventDefault();
     (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
   }

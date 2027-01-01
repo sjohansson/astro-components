@@ -62,10 +62,13 @@ test("focus mode keeps focus when a zoom button reaches its limit", async ({ pag
   await expect(dialog).toBeVisible();
 
   const zoomIn = dialog.getByRole("button", { name: "Zoom In" });
-  await expect(async () => {
-    await zoomIn.press("Enter", { timeout: 200 }).catch(() => {});
-    await expect(zoomIn).toBeDisabled({ timeout: 100 });
-  }).toPass();
+  // Fitting the diagram ends at the limit, so step back from it first.
+  await expect(zoomIn).toBeDisabled();
+  await dialog.getByRole("button", { name: "Zoom Out" }).click();
+  await expect(zoomIn).toBeEnabled();
+  await zoomIn.focus();
+  // Not `zoomIn.press()`: that sends the key to whatever has focus when the button is already disabled.
+  while (await zoomIn.isEnabled()) await page.keyboard.press("Enter");
   await page.keyboard.press("Shift+Tab");
   expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
 });
