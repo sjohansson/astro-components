@@ -6,7 +6,7 @@
   "type": "module",
   "engines": {
     "node": ">=24",
-    "pnpm": ">=10.0.0"
+    "pnpm": ">=12.0.0"
   },
   "packageManager": "pnpm@12.30.1",
   "scripts": {
@@ -19,6 +19,7 @@
     "format": "biome format --write .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
+    "check:packages": "pnpm --filter \"./packages/*\" exec publint run --strict",
     "changeset": "changeset",
     "changeset:version": "changeset version",
     "changeset:publish": "pnpm run build && changeset publish",
@@ -35,10 +36,10 @@
     "astro": "^7.4.13",
     "happy-dom": "^21.0.4",
     "markdownlint-cli2": "^0.25.0",
+    "publint": "^0.3.25",
     "tsdown": "^0.23.7",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.2"
-  },
-  "pnpm": {}
+  }
 }
