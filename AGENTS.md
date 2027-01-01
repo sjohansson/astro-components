@@ -30,6 +30,8 @@ examples/
 .github/social-preview.png # GitHub social preview image (see Repository Metadata)
 tsdown.package.config.ts # Shared tsdown build factory
 vitest.config.ts         # Shared test config
+e2e/                     # Browser tests, one folder per example site
+playwright.config.ts     # Browser test config; serves the built examples
 tsconfig.json            # Root TypeScript config (all packages extend this)
 tsconfig.tests.json      # Same, for the tests (allows dot access on index signatures, as Biome wants)
 biome.json               # Linter & formatter config
@@ -48,6 +50,7 @@ size-limits.json         # Most each package may add to a page, gzipped
 | tsdown        | 0.23.x     | Build (ESM bundles + .d.ts, Rolldown)              |
 | Vite          | 8.x        | Dev server & test infrastructure                   |
 | Vitest        | 5.x        | Test runner (happy-dom environment)                |
+| Playwright    | 1.x        | Browser tests against the built examples           |
 | Biome         | 2.x        | Linting & formatting (no eslint/prettier)          |
 | Changesets    | 3.x        | Versioning & npm publishing                        |
 
@@ -157,6 +160,11 @@ pnpm build
 pnpm test
 pnpm test --run          # single run, no watch
 
+# Browser tests in Chromium, against the built packages and examples
+pnpm exec playwright install chromium   # once, and after a Playwright update
+pnpm build && pnpm --filter "./examples/*" run build
+pnpm test:browser
+
 # Type check (tsc --noEmit: sources, then tests with tsconfig.tests.json)
 pnpm typecheck
 
@@ -236,6 +244,9 @@ pnpm changeset:publish   # build + publish to npm
 - Web Component tests import from `../src/` and verify exports, static properties,
   and class structure. DOM behavior tested via happy-dom.
 - No mocks for `.astro` files — all components are now pure JS.
+- **Browser tests** live in `e2e/<example>/*.spec.ts` and run against the built example sites. Use them for what
+  happy-dom cannot show: layout, focus and Tab order, the top layer, first paint, other tabs, downloads, pages without
+  JavaScript. Everything else belongs in Vitest. Import `test` from `e2e/test.ts`; it fails on any page error.
 
 ### Node & Engine Policy
 
@@ -296,6 +307,7 @@ GitHub Actions (`.github/workflows/`):
   - `lint` job: Biome check + TypeScript typecheck (Node 26)
   - `test` job: Vitest run + coverage upload to Codecov (Node 26)
   - `compat` job: tests, build and the built CLIs on Node 22 and 24, the other versions in `engines`
+  - `browser` job: Builds packages and examples, then runs the Playwright tests in Chromium (Node 26)
   - `build` job: Build all packages, verify `dist/` directories exist, check published files and sizes, build the
     examples (Node 26)
 - **release.yml** — runs on push to `main`:

@@ -4,5 +4,5 @@
     // Biome's useLiteralKeys wants `dataset.theme`, this option wants `dataset["theme"]`.
     "noPropertyAccessFromIndexSignature": false
   },
-  "include": ["packages/*/src/**/*", "packages/*/tests/**/*", "types/**/*.d.ts"]
+  "include": ["packages/*/src/**/*", "packages/*/tests/**/*", "e2e/**/*", "playwright.config.ts", "types/**/*.d.ts"]
 }

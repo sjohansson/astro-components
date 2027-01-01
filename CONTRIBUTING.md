@@ -127,6 +127,10 @@ pnpm test:coverage
 
 # Run tests in UI mode
 pnpm test:ui
+
+# Run the browser tests (first time: pnpm exec playwright install chromium)
+pnpm build && pnpm --filter "./examples/*" run build
+pnpm test:browser
 ```
 
 ### Building
