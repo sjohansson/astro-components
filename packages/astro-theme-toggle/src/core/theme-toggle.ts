@@ -23,6 +23,7 @@
  * @attr {string} label - Name of the button (default: 'Toggle theme').
  */
 import { escapeHtml } from "../../../../shared/dom/escape-html";
+import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import { clearThemeColors } from "../theme-config";
 import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting, ToggleApplyMode } from "../types";
 import {
@@ -33,7 +34,6 @@ import {
   THEME_CHANGE_EVENT,
   writeSchemeSetting,
 } from "./shared-state";
-import { SSRSafeHTMLElement } from "./ssr-base";
 import { readStored, removeStored, writeStored } from "./storage";
 import { STORED_COLORS_KEY } from "./theme-init";
 

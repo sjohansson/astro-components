@@ -3,6 +3,7 @@
  * same HTML at build time (`set:html`) avoids a layout shift on load and the
  * element adopts it instead of re-rendering.
  */
+import { escapeHtml } from "../../../shared/dom/escape-html";
 import type { VoteState } from "./wire";
 
 export interface VoteMarkupOptions {
@@ -20,15 +21,6 @@ const PLUS_ICON =
   '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg>';
 const MINUS_ICON =
   '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M3 8h10"/></svg>';
-
-export function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 function button(vote: "up" | "down", label: string, count: number, pressed: boolean): string {
   return (

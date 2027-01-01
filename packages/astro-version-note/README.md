@@ -183,4 +183,4 @@ pnpm build      # Emit ESM and types to dist/
 pnpm clean      # Remove build output
 ```
 
-This package stays self-contained, with no shared code or cross-package imports, so it can be published on its own.
+The package has no runtime dependencies. The few helpers it has in common with the other packages are bundled in.

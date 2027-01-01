@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../../../shared/dom/escape-html";
+import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import {
   applyThemeColors,
   clearThemeColors,
@@ -27,7 +28,6 @@ import {
   THEME_CHANGE_EVENT,
   writeSchemeSetting,
 } from "./shared-state";
-import { SSRSafeHTMLElement } from "./ssr-base";
 import { readStored, removeStored, writeStored } from "./storage";
 import { STORED_COLORS_KEY, type StoredThemeColors } from "./theme-init";
 

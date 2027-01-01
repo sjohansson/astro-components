@@ -19,6 +19,7 @@ packages/
   astro-plausible/       # Plausible tracker + event relay (@sjohansson/astro-plausible)
 shared/
   analytics-relay/       # Relay and `init` CLI source that astro-umami and astro-plausible bundle
+  dom/                   # Small helpers for the Web Components: SSR-safe base class, HTML escaping
 examples/
   basic-usage/           # Example Astro site using all packages
   theming-showcase/      # Theme toggle showcase (inline colors)

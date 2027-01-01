@@ -3,6 +3,7 @@
  * same HTML at build time (`set:html`) means the build time is formatted once,
  * in the time zone you pick, and the element adopts it instead of re-rendering.
  */
+import { escapeHtml } from "../../../shared/dom/escape-html";
 
 export interface VersionNoteFormatOptions {
   /** BCP 47 locale for the build time. Defaults to the runtime's locale. */
@@ -36,15 +37,6 @@ export const DEFAULT_LABELS = {
   close: "Close version info",
   closeText: "×",
 } as const;
-
-export function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 
 /** Formats a build time for display. Returns the input unchanged if it is not a valid date. */
 export function formatBuildTime(built: string | Date, options: VersionNoteFormatOptions = {}): string {

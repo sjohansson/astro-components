@@ -16,8 +16,9 @@
  * <vote-buttons item="my-post" up="12" down="3" synced-at="2026-10-08T18:30:00.000Z"></vote-buttons>
  * ```
  */
+
+import { SSRSafeHTMLElement } from "../../../shared/dom/ssr-base";
 import { DEFAULT_LABELS, voteButtonsHTML } from "./markup";
-import { SSRSafeHTMLElement } from "./ssr-base";
 import { VOTE_BUTTONS_STYLES } from "./styles";
 import { getVoteConfig } from "./transport";
 import { encodeVote, isValidItem, opsForChange, type VoteOp, type VoteState } from "./wire";

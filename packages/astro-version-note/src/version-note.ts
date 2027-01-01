@@ -17,8 +17,9 @@
  * <version-note id="site-version" version="f61f9f0" built="2026-10-20T19:00:00.000Z"></version-note>
  * ```
  */
+
+import { SSRSafeHTMLElement } from "../../../shared/dom/ssr-base";
 import { versionNoteHTML } from "./markup";
-import { SSRSafeHTMLElement } from "./ssr-base";
 import { VERSION_NOTE_STYLES } from "./styles";
 
 const STYLE_ID = "version-note-styles";
