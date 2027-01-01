@@ -41,6 +41,6 @@
     // Skip Lib Check
     "skipLibCheck": true
   },
-  "include": ["packages/*/src/**/*", "types/**/*.d.ts"],
+  "include": ["packages/*/src/**/*", "shared/**/*", "types/**/*.d.ts"],
   "exclude": ["node_modules", "**/dist", "**/node_modules"]
 }

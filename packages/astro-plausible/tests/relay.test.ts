@@ -137,7 +137,7 @@ describe("createRelay().handle", () => {
     vi.unstubAllGlobals();
   });
 
-  function request(init: RequestInit & { body?: string } = {}) {
+  function request(init: RequestInit = {}) {
     return new Request("https://example.com/api/event", { method: "POST", body: event(), ...init });
   }
 
@@ -172,7 +172,7 @@ describe("createRelay().handle", () => {
     vi.stubGlobal("fetch", fetchMock);
     const relay = createRelay({ domain: DOMAIN });
 
-    expect((await relay.handle(request({ method: "GET", body: undefined }))).status).toBe(405);
+    expect((await relay.handle(request({ method: "GET", body: null }))).status).toBe(405);
     // The Request constructor drops content-length, so a server-style request stands in for it.
     const oversized = {
       method: "POST",
@@ -181,7 +181,7 @@ describe("createRelay().handle", () => {
     } as unknown as Request;
     expect((await relay.handle(oversized)).status).toBe(413);
     expect((await relay.handle(request({ body: "nope" }))).status).toBe(400);
-    expect((await relay.handle(request({ body: undefined }))).status).toBe(400);
+    expect((await relay.handle(request({ body: null }))).status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -206,6 +206,22 @@ describe("createRelay().handle", () => {
     expect(res.status).toBe(413);
     expect(pulled).toBeLessThan(5);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a Plausible that does not answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          }),
+      ),
+    );
+    const onError = vi.fn();
+    const res = await createRelay({ domain: DOMAIN, timeout: 5, onError }).handle(request());
+    expect(res.status).toBe(502);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ name: "TimeoutError" }));
   });
 
   it("answers 502 and reports the error when Plausible is unreachable", async () => {

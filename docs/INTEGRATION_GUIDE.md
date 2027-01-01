@@ -109,7 +109,7 @@ export default defineConfig({
     react(), // Required: React Flow integration needs @astrojs/react
     reactFlow({
       // Optional: automatically handle React Flow styles
-      injectStyles: true, // default: true
+      injectStyles: false, // default: false
     }),
   ],
 });
