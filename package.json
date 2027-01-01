@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
     "check:packages": "pnpm --filter \"./packages/*\" exec publint run --strict",
+    "check:size": "node scripts/check-size.mjs",
     "changeset": "changeset",
     "changeset:version": "changeset version",
     "changeset:publish": "pnpm run build && changeset publish",
