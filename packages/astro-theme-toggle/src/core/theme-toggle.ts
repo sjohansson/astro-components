@@ -21,6 +21,7 @@
  * @attr {string} attribute-companions - 'false' to disable the derived
  *   data-*-scheme companion attribute (default: enabled).
  */
+import { clearThemeColors } from "../theme-config";
 import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting, ToggleApplyMode } from "../types";
 import {
   announceThemeChange,
@@ -30,7 +31,8 @@ import {
   writeSchemeSetting,
 } from "./shared-state";
 import { SSRSafeHTMLElement } from "./ssr-base";
-import { removeStored, writeStored } from "./storage";
+import { readStored, removeStored, writeStored } from "./storage";
+import { STORED_COLORS_KEY } from "./theme-init";
 
 export class ThemeToggleElement extends SSRSafeHTMLElement {
   private button: HTMLButtonElement | null = null;
@@ -146,6 +148,12 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     const mode = this.applyMode;
 
     applySchemeClasses(theme);
+
+    // The init script replays the colors a controller stored on another page. Nothing
+    // on this page would update them, so drop them.
+    if (readStored(STORED_COLORS_KEY) !== null && !document.querySelector("theme-controller")) {
+      clearThemeColors(root);
+    }
 
     // `.dark` class — kept for 'class' and 'both' modes.
     if (mode === "class" || mode === "both") {

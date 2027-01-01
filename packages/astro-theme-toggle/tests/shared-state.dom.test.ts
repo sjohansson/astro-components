@@ -105,7 +105,8 @@ describe("the stored choice", () => {
 
   it("is not written before the visitor picks something", () => {
     document.body.innerHTML = "<theme-toggle></theme-toggle><theme-controller></theme-controller>";
-    expect([...store.keys()]).toEqual([]);
+    // The resolved colors are only a cache for the init script.
+    expect([...store.keys()]).toEqual(["theme-resolved-colors"]);
   });
 
   it("ignores a value it does not know", () => {

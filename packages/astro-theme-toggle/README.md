@@ -335,42 +335,44 @@ import { ThemePreview } from '@sjohansson/astro-theme-toggle';
 | `attributeName`       | `string`                            | Base data-attribute name the script replays (match the component)                             | `"data-theme"` |
 | `attributeCompanions` | `boolean`                           | Whether the script sets companion attributes on first visit                                   | `true`         |
 
-### Preventing FOUC with data attributes
+### Preventing a flash of the wrong theme
 
-The integration's `injectScript` injects a tiny inline `<head>` script. With
-`applyMode: 'attribute'` (or `'both'`) it replays the data attribute(s) before
-the page paints. The same script is available directly:
+The integration's `injectScript` puts a small inline script (about 1 kB) in `<head>`. Before the page paints, it sets on
+`<html>` what the elements will set once they load:
+
+- `scheme-light` or `scheme-dark`, and `.dark` (not with `applyMode: 'attribute'`)
+- the `--theme-*` colors that `<theme-controller>` stored on the last visit
+- with `applyMode: 'attribute'` or `'both'`, the theme data attributes
+
+The same script is available directly:
 
 ```ts
 import { generateThemeInitScript, themeInitScript } from "@sjohansson/astro-theme-toggle";
 
-// scheme-class only (default, backwards compatible)
+// Classes and stored colors
 const basic = themeInitScript;
 
-// also replay data attributes (attribute / both apply modes)
+// Data attributes instead of `.dark` (attribute apply mode)
 const withAttrs = generateThemeInitScript({
   applyAttribute: true,
+  darkClass: false,
   attributeName: "data-theme",
   companions: true,
 });
 ```
 
-The components persist the last resolved selection to `localStorage` so the
-script can replay it without bundling the theme list. Keys written in
-attribute/both mode: `theme-attr-name`, `theme-resolved-id`,
-`theme-resolved-family`, `theme-resolved-scheme`, `theme-resolved-contrast`,
-`theme-resolved-variation`, `theme-attr-companions`. The controller also stores
-the raw axis selections `theme-family` / `theme-scheme` / `theme-contrast` /
-`theme-variation`. Both elements write the scheme to `theme-scheme` and `theme-mode`,
-and to `theme` when it is `light` or `dark`. Raw selections are written when the
-visitor picks something, not on page load.
+Two cases still change once the elements load:
 
-> **System-mode caveat:** when an axis is following the OS (`scheme` or
-> `contrast` set to `system`), the script recomputes that axis live from
-> `matchMedia`, so scheme/contrast-based CSS is always correct on first paint.
-> The combined `data-theme` id may be one frame stale across an OS preference
-> change made while the page was closed; the component corrects it as soon as it
-> hydrates.
+- **First visit in `inline` mode.** No colors are stored yet. Give `--theme-*` default values in your CSS, or use
+  `attribute` mode with your own stylesheet.
+- **The OS switched between light and dark since the last visit.** Classes and the scheme and contrast attributes are
+  right, but stored colors are skipped, and a theme id other than `light` or `dark` is the one from the last visit.
+
+The script reads what the elements store in `localStorage`: `theme-resolved-colors`, and in attribute and both mode
+`theme-attr-name`, `theme-attr-companions` and `theme-resolved-id`, `-family`, `-scheme`, `-contrast` and `-variation`.
+The choices themselves are in `theme-family`, `theme-contrast`, `theme-variation` and the scheme in `theme-scheme` and
+`theme-mode`, and in `theme` when it is `light` or `dark`. They are written when the visitor picks something, not on page
+load.
 
 ### Component Props
 
