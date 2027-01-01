@@ -275,7 +275,9 @@ GitHub Actions (`.github/workflows/`):
   - `test` job: Vitest run + coverage upload to Codecov (Node 24)
   - `build` job: Build all packages, verify `dist/` directories exist (Node 24)
 - **release.yml** — runs on push to `main`:
-  - Changesets action: creates release PRs or publishes to npm (Node 24)
+  - Changesets action: creates release PRs, or publishes to npm and then pushes a git tag and creates a GitHub
+    release for each published package (Node 24). The action major must match the Changesets CLI major (action v2
+    for CLI 3.x), or it publishes without tags and releases.
 - **update-umami-tracker.yml** — daily: compares `packages/astro-umami/vendor/umami.js` with the Umami Cloud script
   and, when it changed, opens a PR with the new copy and a patch changeset.
 - **update-plausible-tracker.yml** — daily: moves `@plausible-analytics/tracker` to the newest npm release and, when
