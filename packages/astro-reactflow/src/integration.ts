@@ -16,28 +16,15 @@ export interface ReactFlowOptions {
    */
   autoRegisterReact?: boolean;
   /**
-   * Inject the diagram stylesheets into every page.
+   * Inject the diagram stylesheets (about 25 kB) into every page, with or
+   * without a diagram.
    *
-   * `<ReactFlowWrapper>` must be rendered with `client:only="react"`, which
-   * means Astro never imports it on the server — and Astro collects a page's
-   * CSS from the server module graph. The component's own `import` of its
-   * stylesheet therefore never reaches the build, and the diagram renders
-   * unstyled: the pane collapses to `0px` and the canvas looks empty.
+   * Not needed in a normal setup: the component imports its own stylesheets, and
+   * Astro links them on the pages that render it, `client:only` included. Turn
+   * this on only if a diagram shows up unstyled, for example when something
+   * between your page and the component hides it from Astro.
    *
-   * Injecting the CSS at `page-ssr` puts it in the server graph, so Astro
-   * emits and links it as it would any other stylesheet.
-   *
-   * Disable this to keep the CSS off pages that have no diagrams, then import
-   * it yourself in the relevant page or layout:
-   *
-   * ```astro
-   * ---
-   * import "@xyflow/react/dist/style.css";
-   * import "@sjohansson/astro-reactflow/styles.css";
-   * ---
-   * ```
-   *
-   * @default true
+   * @default false
    */
   injectStyles?: boolean;
 }
@@ -61,7 +48,7 @@ export interface ReactFlowOptions {
  * ```
  */
 export default function reactFlowIntegration(options: ReactFlowOptions = {}): AstroIntegration {
-  const { configureSsr = true, autoRegisterReact = true, injectStyles = true } = options;
+  const { configureSsr = true, autoRegisterReact = true, injectStyles = false } = options;
 
   return {
     name: "@sjohansson/astro-reactflow",
