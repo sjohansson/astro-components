@@ -212,6 +212,16 @@ describe("ReactFlowWrapper", () => {
       // Everywhere else the browser moves focus.
       stops[1]?.focus();
       expect(fireEvent.keyDown(stops[1] as HTMLElement, { key: "Tab" })).toBe(true);
+
+      // A zoom button that reaches its limit is disabled, which drops focus to the body.
+      for (const [shiftKey, target] of [
+        [false, first],
+        [true, last],
+      ] as const) {
+        (document.activeElement as HTMLElement).blur();
+        fireEvent.keyDown(document.body, { key: "Tab", shiftKey });
+        expect(document.activeElement).toBe(target);
+      }
     });
 
     it("shows the title in the focus-mode panel", async () => {
