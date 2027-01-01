@@ -98,7 +98,7 @@ If `autoRegisterReact` is disabled and `@astrojs/react` is not present, the inte
 | `colorMode`          | `"auto" \| "light" \| "dark"`         | `"auto"`         | `"auto"` follows the host page's theme; pass `"light"`/`"dark"` to pin it. |
 | `className`          | `string`                              | —                | Extra classes on the outer wrapper.                                        |
 | `style`              | `CSSProperties`                       | —                | Extra inline styles on the outer wrapper.                                  |
-| `enableExport`       | `boolean`                             | `false`          | Show PNG / SVG export buttons.                                             |
+| `enableExport`       | `boolean`                             | `false`          | Show PNG / SVG export buttons (see [Export](#export)).                     |
 | `hideAttribution`    | `boolean`                             | `false`          | Hide the React Flow attribution link (see [Attribution](#attribution)).    |
 
 #### `DiagramNode`
@@ -196,6 +196,13 @@ use `--arf-output-accent`, and all other nodes use `--arf-border`. Once you set 
 ```
 
 The resolved mode is also reflected as `data-color-mode="light" | "dark"` on `.reactflow-wrapper`, so you can target it from your own CSS.
+
+## Export
+
+With `enableExport`, two buttons download the diagram as PNG or SVG. The image always shows the whole diagram at 100% zoom,
+also when the visitor has zoomed or panned, and leaves out the controls, minimap and buttons. The background is the
+computed background color of the wrapper (`--arf-surface` by default). The file is named after `title`, or `diagram` without
+one. The export code is downloaded on the first click.
 
 ## Attribution
 
