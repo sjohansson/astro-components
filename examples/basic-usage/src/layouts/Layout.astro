@@ -27,7 +27,7 @@ const { title = "Astro Components Example" } = Astro.props;
         padding: 2rem;
       }
 
-      body.dark {
+      :global(.dark) body {
         color: #ddd;
         background: #1a1a1a;
       }
@@ -46,7 +46,7 @@ const { title = "Astro Components Example" } = Astro.props;
         border-bottom: 2px solid #e0e0e0;
       }
 
-      body.dark header {
+      :global(.dark) header {
         border-bottom-color: #333;
       }
 
@@ -68,7 +68,7 @@ const { title = "Astro Components Example" } = Astro.props;
         border: 1px solid #e0e0e0;
       }
 
-      body.dark .border {
+      :global(.dark) .border {
         border-color: #333;
       }
 

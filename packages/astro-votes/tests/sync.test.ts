@@ -65,6 +65,7 @@ const base = {
   startAt: 0,
   endAt: 1_000_000,
   requestGap: 0,
+  retryDelay: 0,
 };
 
 describe("fetchUmamiValues", () => {
@@ -105,14 +106,14 @@ describe("fetchUmamiValues", () => {
 
   it("splits a window that hits the row limit", async () => {
     const full: ValueRow[] = Array.from({ length: UMAMI_ROW_LIMIT }, (_, i) => ({ value: `p${i}:up`, total: 1 }));
-    const fetch = vi.fn(async (url: string) => {
-      const params = new URL(url).searchParams;
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      const params = new URL(String(url)).searchParams;
       const whole = params.get("startAt") === "0" && params.get("endAt") === "1000000";
       return response(whole ? full : full.slice(0, 50));
     });
     const rows = await fetchUmamiValues({ ...base, fetch });
     expect(fetch).toHaveBeenCalledTimes(3);
-    const halves = fetch.mock.calls.slice(1).map(([u]) => new URL(u).searchParams);
+    const halves = fetch.mock.calls.slice(1).map(([u]) => new URL(String(u)).searchParams);
     expect(halves.map((p) => [p.get("startAt"), p.get("endAt")])).toEqual([
       ["0", "500000"],
       ["500001", "1000000"],
@@ -153,7 +154,12 @@ describe("fetchUmamiValues", () => {
   });
 
   it("reports the status when the error body cannot be read", async () => {
-    const broken = { ok: false, status: 503, text: async () => Promise.reject(new Error("gone")) } as Response;
+    const broken = {
+      ok: false,
+      status: 503,
+      headers: new Headers(),
+      text: async () => Promise.reject(new Error("gone")),
+    } as Response;
     await expect(fetchUmamiValues({ ...base, fetch: async () => broken })).rejects.toThrow(/failed with 503: $/);
   });
 
@@ -190,3 +196,68 @@ describe("writeVoteData", () => {
 });
 
 const SYNC = "2026-10-08T18:30:00.000Z";
+
+describe("fetchUmamiValues retries", () => {
+  const ok = () => response([{ value: "a:up", total: 1 }]);
+
+  it.each([
+    ["a rate limit", async () => response({ error: "slow down" }, 429)],
+    ["a server error", async () => response({ error: "oops" }, 502)],
+    ["a network error", async () => Promise.reject(new TypeError("fetch failed"))],
+  ])("tries again after %s", async (_name, failure) => {
+    const fetch = vi
+      .fn<() => Promise<Response>>(failure)
+      .mockImplementationOnce(failure)
+      .mockImplementationOnce(async () => ok());
+    expect(await fetchUmamiValues({ ...base, fetch })).toEqual([{ value: "a:up", total: 1 }]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up after five tries, with the last error", async () => {
+    const limited = vi.fn(async () => response({ error: "slow down" }, 429));
+    await expect(fetchUmamiValues({ ...base, fetch: limited })).rejects.toThrow(/failed with 429/);
+    expect(limited).toHaveBeenCalledTimes(5);
+
+    const offline = vi.fn(async () => Promise.reject(new TypeError("fetch failed")));
+    await expect(fetchUmamiValues({ ...base, fetch: offline })).rejects.toThrow("fetch failed");
+    expect(offline).toHaveBeenCalledTimes(5);
+  });
+
+  it("does not repeat a request that cannot succeed", async () => {
+    const fetch = vi.fn(async () => response({ error: "no" }, 401));
+    await expect(fetchUmamiValues({ ...base, fetch })).rejects.toThrow(/401/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  describe("with Retry-After", () => {
+    const limited = (value: string) => new Response("", { status: 429, headers: { "retry-after": value } });
+
+    it.each([
+      ["seconds", "20"],
+      ["a date", new Date(20_000).toUTCString()],
+    ])("waits as long as asked, given as %s", async (_name, value) => {
+      vi.useFakeTimers({ now: 0 });
+      try {
+        const fetch = vi.fn(async () => ok()).mockImplementationOnce(async () => limited(value));
+        const rows = fetchUmamiValues({ ...base, fetch });
+        await vi.advanceTimersByTimeAsync(19_999);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(await rows).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("fails right away when the wait is over a minute", async () => {
+      const fetch = vi.fn(async () => limited("3600"));
+      await expect(fetchUmamiValues({ ...base, fetch })).rejects.toThrow(/429/);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("uses its own pause when the header makes no sense", async () => {
+      const fetch = vi.fn(async () => ok()).mockImplementationOnce(async () => limited("soon"));
+      expect(await fetchUmamiValues({ ...base, fetch })).toHaveLength(1);
+    });
+  });
+});
