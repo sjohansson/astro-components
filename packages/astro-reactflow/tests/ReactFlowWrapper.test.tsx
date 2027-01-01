@@ -184,6 +184,36 @@ describe("ReactFlowWrapper", () => {
       await waitFor(() => expect(document.body.style.overflow).toBe(""));
     });
 
+    it("is a named modal dialog while open, and not otherwise", async () => {
+      render(<ReactFlowWrapper nodes={nodes} edges={edges} title="Focus Test" />);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
+      const dialog = await screen.findByRole("dialog", { name: "Focus Test" });
+      expect(dialog).toHaveAttribute("aria-modal", "true");
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("wraps Tab around inside the dialog", async () => {
+      render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport />);
+      fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
+      const dialog = await screen.findByRole("dialog", { name: "Diagram" });
+      const stops = [...dialog.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")].filter(
+        (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
+      );
+      const [first, last] = [stops[0], stops.at(-1)] as [HTMLElement, HTMLElement];
+
+      last.focus();
+      fireEvent.keyDown(last, { key: "Tab" });
+      expect(document.activeElement).toBe(first);
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(last);
+      expect(fireEvent.keyDown(last, { key: "a" })).toBe(true);
+      // Everywhere else the browser moves focus.
+      stops[1]?.focus();
+      expect(fireEvent.keyDown(stops[1] as HTMLElement, { key: "Tab" })).toBe(true);
+    });
+
     it("shows the title in the focus-mode panel", async () => {
       const { container } = render(<ReactFlowWrapper nodes={nodes} edges={edges} title="Focus Test" />);
       fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));

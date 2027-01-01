@@ -19,6 +19,7 @@ import {
 } from "@xyflow/react";
 import {
   type CSSProperties,
+  type KeyboardEvent,
   type RefObject,
   useCallback,
   useEffect,
@@ -302,6 +303,21 @@ const useResolvedColorMode = (colorMode: "auto" | "light" | "dark"): ColorMode =
   return resolved;
 };
 
+/** Wrap Tab around inside focus mode, so focus does not move into the page that it covers. */
+const keepTabInside = (event: KeyboardEvent<HTMLDivElement>): void => {
+  if (event.key !== "Tab") {
+    return;
+  }
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")].filter(
+    (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
+  );
+  const leavingFrom = event.shiftKey ? stops[0] : stops.at(-1);
+  if (document.activeElement === leavingFrom) {
+    event.preventDefault();
+    (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+  }
+};
+
 function ReactFlowWrapperInner({
   nodes: nodeDefs,
   edges: edgeDefs,
@@ -324,6 +340,7 @@ function ReactFlowWrapperInner({
   enableExport = false,
   hideAttribution = false,
 }: Readonly<ReactFlowWrapperProps>) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [savedViewport, setSavedViewport] = useState<Viewport | null>(null);
@@ -456,7 +473,7 @@ function ReactFlowWrapperInner({
     if (!isFocusMode) {
       return;
     }
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         toggleFocusMode();
       }
@@ -464,6 +481,15 @@ function ReactFlowWrapperInner({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isFocusMode, toggleFocusMode]);
+
+  // Focus mode covers the page, so it goes in the top layer: `position: fixed`
+  // alone is confined by an ancestor with a transform, and sits below anything
+  // with a higher z-index. Browsers without popovers keep the fixed position.
+  useLayoutEffect(() => {
+    if (isFocusMode) {
+      wrapperRef.current?.showPopover?.();
+    }
+  }, [isFocusMode]);
 
   // Dev-only nudge when the diagram has no size (a common React Flow footgun).
   // Skipped under test runners: jsdom/happy-dom never lay out, so offset sizes
@@ -520,6 +546,16 @@ function ReactFlowWrapperInner({
     ? {}
     : { width: toCssDimension(width), height: toCssDimension(height), ...style };
 
+  const focusModeProps = isFocusMode
+    ? ({
+        popover: "manual",
+        role: "dialog",
+        "aria-modal": true,
+        "aria-label": title ?? "Diagram",
+        onKeyDown: keepTabInside,
+      } as const)
+    : {};
+
   // Only wire interaction handlers when interactive (avoids passing `undefined`
   // to optional props under exactOptionalPropertyTypes).
   const interactionProps = interactive ? { onNodesChange, onEdgesChange, onConnect } : {};
@@ -528,7 +564,13 @@ function ReactFlowWrapperInner({
   const backgroundColorProp = bgVariant === BackgroundVariant.Lines ? { color: linesColor } : {};
 
   return (
-    <div className={containerClassName} data-color-mode={resolvedColorMode} style={containerStyle}>
+    <div
+      ref={wrapperRef}
+      className={containerClassName}
+      data-color-mode={resolvedColorMode}
+      style={containerStyle}
+      {...focusModeProps}
+    >
       {title && !isFocusMode && <div className="reactflow-title">{title}</div>}
       <div className="reactflow-pane" ref={paneRef}>
         <ReactFlow
