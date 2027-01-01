@@ -14,7 +14,7 @@ Thank you for your interest in contributing! 🎉
 ### Prerequisites
 
 - Node.js >= 24.0.0
-- pnpm 11 (the exact version is pinned in `packageManager` in `package.json`)
+- pnpm 12 (the exact version is pinned in `packageManager` in `package.json`)
 
 ### Setup
 
@@ -61,7 +61,7 @@ Follow the prompts to:
 
 ### Pre-Commit Workflow
 
-This project uses **PowerShell scripts and VS Code tasks** for quality checks (not Git hooks, which are unreliable on Windows):
+This project uses **PowerShell scripts** for quality checks instead of Git hooks:
 
 ```bash
 # 1. Make your changes
@@ -76,7 +76,7 @@ git add .
 git commit -m "feat: your change"
 ```
 
-Read [SCRIPTS_AND_TASKS.md](./SCRIPTS_AND_TASKS.md) for complete details on available scripts and VS Code task integration.
+Read [SCRIPTS_AND_TASKS.md](./docs/SCRIPTS_AND_TASKS.md) for what each script does.
 
 ### Code Standards
 
@@ -98,12 +98,7 @@ Before every commit, run:
 .\scripts\pre-commit.ps1
 ```
 
-Or use VS Code tasks (press `Ctrl+Shift+B`):
-
-- **Pre-commit checks** - Run before committing
-- **Auto-fix issues** - Format and fix code
-
-See [SCRIPTS_AND_TASKS.md](./SCRIPTS_AND_TASKS.md) for detailed information.
+On other systems, `pnpm lint:fix` and `pnpm check` do the same.
 
 ### Pull Requests
 
@@ -151,7 +146,10 @@ astro-components/
 ├── packages/
 │   ├── astro-reactflow/      # React Flow integration
 │   ├── astro-theme-toggle/   # Theme toggle component
-│   └── astro-version-note/   # Version note component
+│   ├── astro-version-note/   # Version note component
+│   ├── astro-votes/          # Like and dislike buttons
+│   ├── astro-umami/          # Umami tracker and relay
+│   └── astro-plausible/      # Plausible tracker and relay
 ├── .github/
 │   └── workflows/            # CI/CD workflows
 ├── .changeset/               # Changesets configuration
