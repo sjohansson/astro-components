@@ -1,9 +1,13 @@
 ---
+import { ClientRouter } from "astro:transitions";
+
 interface Props {
   title?: string;
+  /** Navigate between pages with view transitions. */
+  transitions?: boolean;
 }
 
-const { title = "Astro Components Example" } = Astro.props;
+const { title = "Astro Components Example", transitions = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -12,6 +16,7 @@ const { title = "Astro Components Example" } = Astro.props;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{title}</title>
+    {transitions && <ClientRouter />}
     <style>
       * {
         box-sizing: border-box;
@@ -85,5 +90,6 @@ const { title = "Astro Components Example" } = Astro.props;
     <div class="container">
       <slot />
     </div>
+    <update-notice></update-notice>
   </body>
 </html>

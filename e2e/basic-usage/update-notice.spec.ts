@@ -1,0 +1,72 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "../test";
+
+const MESSAGE = "A new version of this site is available.";
+
+/** Stands in for a deploy: from here on, the version file names another build. */
+async function deploy(page: Page) {
+  await page.route("**/update-notice.json", (route) => route.fulfill({ json: { version: "next" } }));
+}
+
+/** Lets the time between two checks pass. */
+async function wait(page: Page) {
+  const answer = page.waitForResponse("**/update-notice.json");
+  await page.clock.runFor("15:00");
+  await answer;
+}
+
+/** Set on the window, so it is gone after a full page load and stays when a page is swapped in. */
+const mark = (page: Page) => page.evaluate(() => Object.assign(window, { marked: true }));
+const isMarked = (page: Page) => page.evaluate(() => "marked" in window);
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install();
+});
+
+test("shows up after a deploy, and reloads when asked", async ({ page }) => {
+  await page.goto("/");
+  const notice = page.locator("update-notice");
+  await wait(page);
+  await expect(notice.getByRole("button")).toHaveCount(0);
+
+  await deploy(page);
+  await wait(page);
+  await expect(notice.getByRole("status")).toHaveText(MESSAGE);
+  await expect(notice.getByText(MESSAGE)).toBeInViewport({ ratio: 1 });
+
+  await mark(page);
+  await notice.getByRole("button", { name: "Reload" }).click();
+  await expect.poll(() => isMarked(page)).toBe(false);
+  await expect(notice.getByRole("button")).toHaveCount(0);
+});
+
+test("can be dismissed", async ({ page }) => {
+  await page.goto("/");
+  await deploy(page);
+  await wait(page);
+  const dismiss = page.getByRole("button", { name: "Dismiss" });
+  await dismiss.click();
+  await expect(dismiss).toBeHidden();
+});
+
+test("the next view transition after a deploy is a full page load", async ({ page }) => {
+  await page.goto("/transitions/one/");
+  await mark(page);
+  await page.getByRole("link", { name: "Go to page two" }).click();
+  await expect(page.getByRole("heading", { name: "Page two" })).toBeVisible();
+  expect(await isMarked(page)).toBe(true);
+
+  await deploy(page);
+  await wait(page);
+  await expect(page.getByText(MESSAGE)).toBeVisible();
+
+  // Back stays with the router.
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Page one" })).toBeVisible();
+  expect(await isMarked(page)).toBe(true);
+  await expect(page.getByText(MESSAGE)).toBeVisible();
+
+  await page.getByRole("link", { name: "Go to page two" }).click();
+  await expect(page.getByRole("heading", { name: "Page two" })).toBeVisible();
+  expect(await isMarked(page)).toBe(false);
+});

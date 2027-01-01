@@ -1,0 +1,20 @@
+---
+import Layout from "../../layouts/Layout.astro";
+
+export function getStaticPaths() {
+  return [{ params: { page: "one" } }, { params: { page: "two" } }];
+}
+
+const { page } = Astro.params;
+const other = page === "one" ? "two" : "one";
+---
+
+<Layout title={`View transitions, page ${page}`} transitions>
+  <h1>Page {page}</h1>
+  <p>
+    These pages use <code>&lt;ClientRouter /&gt;</code>, so links swap the page in. After a new deploy the next link
+    loads in full instead.
+  </p>
+  <p><a href={`/transitions/${other}/`}>Go to page {other}</a></p>
+  <p><a href="/">Back to the example</a></p>
+</Layout>
