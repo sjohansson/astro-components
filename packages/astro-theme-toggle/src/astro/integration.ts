@@ -36,7 +36,7 @@ export interface ThemeToggleOptions {
  * @example
  * ```js
  * // astro.config.mjs
- * import themeToggle from '@sjohansson/astro-theme-toggle/astro/integration';
+ * import themeToggle from '@sjohansson/astro-theme-toggle/integration';
  *
  * export default defineConfig({
  *   integrations: [themeToggle({ injectScript: true })],
