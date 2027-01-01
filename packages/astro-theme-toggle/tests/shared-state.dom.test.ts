@@ -132,3 +132,32 @@ describe("theme-change", () => {
     ]);
   });
 });
+
+describe("a choice in another tab", () => {
+  const storeElsewhere = (key: string, value: string) => {
+    store.set(key, value);
+    window.dispatchEvent(Object.assign(new Event("storage"), { key, newValue: value }));
+  };
+
+  it("is applied by both elements, without announcing it here", () => {
+    document.body.innerHTML = '<theme-toggle></theme-toggle><theme-controller preset="full"></theme-controller>';
+    storeElsewhere("theme-contrast", "more");
+    storeElsewhere("theme-scheme", "dark");
+
+    expect(has("dark")).toBe(true);
+    expect(checkedScheme()).toBe("dark");
+    expect(document.querySelector('[data-contrast-option="more"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector("theme-toggle .sun-icon")?.classList.contains("hidden")).toBe(true);
+    expect(changes).toEqual([]);
+  });
+
+  it("ignores other keys, and stops with the element", () => {
+    document.body.innerHTML = "<theme-toggle></theme-toggle>";
+    store.set("theme-scheme", "dark");
+    storeElsewhere("cart", "1");
+    expect(has("dark")).toBe(false);
+    document.body.innerHTML = "";
+    storeElsewhere("theme-scheme", "dark");
+    expect(has("dark")).toBe(false);
+  });
+});

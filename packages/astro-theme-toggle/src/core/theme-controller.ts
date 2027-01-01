@@ -21,6 +21,7 @@ import type {
 import {
   announceThemeChange,
   applySchemeClasses,
+  onChoiceInOtherTab,
   readSchemeSetting,
   THEME_CHANGE_EVENT,
   writeSchemeSetting,
@@ -119,6 +120,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private resizeTimer: ReturnType<typeof setTimeout> | undefined;
   /** Media queries we hold `change` listeners on, kept so they can be released. */
   private mediaQueries: MediaQueryList[] = [];
+  private stopOtherTabs: (() => void) | undefined;
   /** Last data-attribute base name applied, so we can clean it up if it changes. */
   private lastAttributeName: string | undefined;
 
@@ -147,11 +149,13 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
     document.addEventListener("astro:after-swap", this.reinit);
     document.addEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
+    this.stopOtherTabs = onChoiceInOtherTab(this.reinit);
     this.ready = true;
   }
 
   disconnectedCallback(): void {
     this.ready = false;
+    this.stopOtherTabs?.();
     this.isOpen = false;
     document.removeEventListener("astro:after-swap", this.reinit);
     document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);

@@ -26,6 +26,7 @@ import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting, ToggleApplyMod
 import {
   announceThemeChange,
   applySchemeClasses,
+  onChoiceInOtherTab,
   readSchemeSetting,
   THEME_CHANGE_EVENT,
   writeSchemeSetting,
@@ -42,6 +43,7 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   private lastAttributeName: string | undefined;
   /** What the visitor picked on this page, for when it cannot be stored. */
   private choice: ThemeSchemeSetting = "system";
+  private stopOtherTabs: (() => void) | undefined;
   /** Kept so the listener can be released: matchMedia() returns a new object each call. */
   private systemQuery: MediaQueryList | undefined;
 
@@ -68,11 +70,13 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     // Support Astro View Transitions if available
     document.addEventListener("astro:after-swap", this.reinit);
     document.addEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
+    this.stopOtherTabs = onChoiceInOtherTab(this.reinit);
     this.systemQuery = window.matchMedia("(prefers-color-scheme: dark)");
     this.systemQuery.addEventListener("change", this.handleSystemChange);
   }
 
   disconnectedCallback(): void {
+    this.stopOtherTabs?.();
     this.button?.removeEventListener("click", this.handleClick);
     document.removeEventListener("astro:after-swap", this.reinit);
     document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);

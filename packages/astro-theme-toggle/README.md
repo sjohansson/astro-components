@@ -236,7 +236,9 @@ document.addEventListener("theme-change", ({ detail }) => {
 });
 ```
 
-It does not fire on page load, or when the OS switches while the theme follows it.
+It does not fire on page load, when the OS switches while the theme follows it, or for a choice made in another tab.
+
+Other open tabs of the site follow a choice as soon as it is made.
 
 ### As an Astro Integration (Recommended)
 
