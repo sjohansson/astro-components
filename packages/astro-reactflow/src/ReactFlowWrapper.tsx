@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type ExportFormat, exportDiagram, exportFileName } from "./export-image";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
 
@@ -329,7 +330,7 @@ function ReactFlowWrapperInner({
 
   const resolvedColorMode = useResolvedColorMode(colorMode);
   const miniMapDimensions = useMiniMapDimensions(miniMapSize, paneRef);
-  const { fitView: fitViewFn, getViewport, setViewport } = useReactFlow();
+  const { fitView: fitViewFn, getNodes, getNodesBounds, getViewport, setViewport } = useReactFlow();
 
   // Unique id so multiple diagrams on one page don't share a <Background> pattern.
   const diagramId = useId();
@@ -471,22 +472,20 @@ function ReactFlowWrapperInner({
   }, []);
 
   const downloadImage = useCallback(
-    async (format: "png" | "svg") => {
+    async (format: ExportFormat) => {
       const pane = paneRef.current;
       if (!pane) {
         return;
       }
       try {
-        // Loaded on the first export so that pages with a diagram do not pay for it.
-        const { toPng, toSvg } = await import("html-to-image");
-        const exportFunction = format === "png" ? toPng : toSvg;
-        const dataUrl = await exportFunction(pane, {
-          backgroundColor: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
-          width: pane.offsetWidth,
-          height: pane.offsetHeight,
+        const dataUrl = await exportDiagram({
+          pane,
+          bounds: getNodesBounds(getNodes()),
+          format,
+          fallbackBackground: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
         });
         const link = document.createElement("a");
-        link.download = `diagram.${format}`;
+        link.download = exportFileName(title, format);
         link.href = dataUrl;
         link.click();
         link.remove();
@@ -494,7 +493,7 @@ function ReactFlowWrapperInner({
         console.error("Error exporting diagram:", error);
       }
     },
-    [resolvedColorMode],
+    [resolvedColorMode, title, getNodes, getNodesBounds],
   );
 
   const focusButtonLabel = isFocusMode ? "Exit focus mode (Esc)" : "Enter focus mode";
