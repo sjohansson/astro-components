@@ -6,11 +6,16 @@ This directory contains example projects demonstrating how to use the Astro comp
 
 ### [Basic Usage](./basic-usage)
 
-Demonstrates all three integrations working together in a single Astro project:
+Every package in one Astro site: theme toggle, version note, vote buttons, a React Flow diagram, and the Umami and
+Plausible integrations (switched off).
 
-- Theme Toggle for dark/light mode
-- Version Note for documentation callouts
-- React Flow for interactive diagrams
+### [Theming Showcase](./theming-showcase)
+
+`<theme-controller>` with its bundled themes applied as inline custom properties.
+
+### [Theming Showcase with Attributes](./theming-showcase-attributes)
+
+The same themes applied through data attributes, with the colors in the site's own CSS.
 
 ## Running Examples
 
@@ -66,5 +71,5 @@ Examples serve multiple purposes:
 
 ## Learn More
 
-- [Integration Guide](../INTEGRATION_GUIDE.md) - How to use components as integrations
-- [Packaging Guide](../PACKAGING_GUIDE.md) - Architecture and best practices
+- [Integration Guide](../docs/INTEGRATION_GUIDE.md) - How to use each package in an Astro site
+- [Repository guide](../AGENTS.md) - Layout, conventions, and how packages are built

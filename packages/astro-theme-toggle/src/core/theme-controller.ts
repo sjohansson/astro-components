@@ -1,15 +1,35 @@
+import { escapeHtml } from "../../../../shared/dom/escape-html";
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
-import { clearThemeColors, defaultThemes, groupByFamily, resolveAxes, resolveTheme } from "../theme-config";
+import {
+  applyThemeColors,
+  clearThemeColors,
+  groupByFamily,
+  parseThemes,
+  resolveAxes,
+  resolveTheme,
+  themeColorValues,
+} from "../theme-config";
 import type {
   ThemeApplyMode,
   ThemeAxis,
+  ThemeChangeDetail,
   ThemeConfig,
-  ThemeContrast,
+  ThemeContrastSetting,
+  ThemeControllerLabels,
   ThemeFamily,
   ThemePreset,
-  ThemeScheme,
+  ThemeSchemeSetting,
 } from "../types";
+import {
+  announceThemeChange,
+  applySchemeClasses,
+  onChoiceInOtherTab,
+  readSchemeSetting,
+  THEME_CHANGE_EVENT,
+  writeSchemeSetting,
+} from "./shared-state";
 import { readStored, removeStored, writeStored } from "./storage";
+import { STORED_COLORS_KEY, type StoredThemeColors } from "./theme-init";
 
 /** The explicit label position, or the default for the panel direction: below when horizontal, right when vertical. */
 function effectiveLabelPosition(labelPos: string, direction: string): string {
@@ -19,14 +39,34 @@ function effectiveLabelPosition(labelPos: string, direction: string): string {
   return direction === "horizontal" ? "below" : "right";
 }
 
-/** A scheme choice: follow the OS, or a fixed scheme. */
-type SchemeSetting = "system" | ThemeScheme;
-/** A contrast choice: follow the OS, or a fixed contrast. */
-type ContrastSetting = "system" | ThemeContrast;
-
 /** Return `value` when it is one of `allowed`, else `fallback`. */
 function oneOf<T extends string>(value: string | null | undefined, allowed: readonly T[], fallback: T): T {
   return value != null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+const DEFAULT_LABELS = {
+  trigger: "Toggle theme menu",
+  menu: "Theme selection",
+  family: "Theme",
+  scheme: "Scheme",
+  contrast: "Contrast",
+  variation: "Color vision",
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+  normal: "Normal",
+  more: "High contrast",
+};
+
+/** The `labels` attribute: a JSON object of strings. Anything else is ignored. */
+function parseLabels(json: string | null): ThemeControllerLabels {
+  try {
+    const parsed: unknown = JSON.parse(json ?? "{}");
+    const entries = Object.entries(parsed ?? {}).filter(([, text]) => typeof text === "string" && text);
+    return Object.fromEntries(entries);
+  } catch {
+    return {};
+  }
 }
 
 /** The literal axis state reflected onto `<html>` and persisted for FOUC replay. */
@@ -68,6 +108,7 @@ interface ThemeAttrState {
  *   `show-labels` is enabled. 'auto' = 'below' in horizontal expand, 'right'
  *   in vertical expand.
  * @attr {string} themes - JSON string of ThemeConfig[]
+ * @attr {string} labels - JSON string of ThemeControllerLabels, to translate the menu
  * @attr {string} family - Restrict to a single family by id (variant-only UI)
  * @attr {string} apply-mode - 'inline' | 'attribute' | 'both' (default: 'inline').
  *   How the active theme is reflected on <html>: inline CSS custom properties,
@@ -77,6 +118,11 @@ interface ThemeAttrState {
  * @attr {string} attribute-companions - 'false' to disable the derived
  *   data-*-family / data-*-scheme / data-*-contrast / data-*-variation
  *   companion attributes (default: enabled).
+ *
+ * The panel is a menu: arrow keys, Home and End move between options, Enter or
+ * Space picks one, Escape or Tab closes it.
+ *
+ * @fires theme-change - On `document`, when the visitor picks an option or a `set*()` method is called.
  *
  * @cssprop --theme-controller-label-font-size - Label text size (default 0.75rem)
  * @cssprop --theme-controller-label-font-family - Label font family (default inherit)
@@ -90,15 +136,18 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private families: ThemeFamily[] = [];
   private hasMultipleFamilies = false;
   private isOpen = false;
+  /** Set once rendered. Attributes present from the start report a change each before that. */
+  private ready = false;
   private currentFamily = "";
   // Three independent selection axes. "system" follows the OS where a signal
   // exists (scheme, contrast); color-vision has no OS signal so it is explicit.
-  private currentScheme: SchemeSetting = "system";
-  private currentContrast: ContrastSetting = "system";
+  private currentScheme: ThemeSchemeSetting = "system";
+  private currentContrast: ThemeContrastSetting = "system";
   private currentVariation = "normal";
   private resizeTimer: ReturnType<typeof setTimeout> | undefined;
   /** Media queries we hold `change` listeners on, kept so they can be released. */
   private mediaQueries: MediaQueryList[] = [];
+  private stopOtherTabs: (() => void) | undefined;
   /** Last data-attribute base name applied, so we can clean it up if it changes. */
   private lastAttributeName: string | undefined;
 
@@ -111,6 +160,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       "show-labels",
       "label-position",
       "themes",
+      "labels",
       "family",
       "apply-mode",
       "attribute-name",
@@ -126,11 +176,19 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     this.bindEvents();
 
     document.addEventListener("astro:after-swap", this.reinit);
+    document.addEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
+    this.stopOtherTabs = onChoiceInOtherTab(this.reinit);
+    this.ready = true;
   }
 
   disconnectedCallback(): void {
+    this.ready = false;
+    this.stopOtherTabs?.();
+    this.isOpen = false;
     document.removeEventListener("astro:after-swap", this.reinit);
+    document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
     document.removeEventListener("click", this.handleOutsideClick);
+    this.removeEventListener("keydown", this.handleKeydown);
     window.removeEventListener("resize", this.handleResize);
     for (const mq of this.mediaQueries) {
       mq.removeEventListener("change", this.handleSystemChange);
@@ -141,30 +199,35 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     }
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) {
-      this.resolveThemes();
-      this.render();
-      this.restorePreferences();
-      this.applyCurrentSelection();
-      this.bindEvents();
+  attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
+    if (!this.ready || oldValue === newValue) {
+      return;
     }
+    const focused = this.contains(document.activeElement) ? this.controlKey(document.activeElement) : undefined;
+    this.resolveThemes();
+    this.render();
+    this.restorePreferences();
+    this.applyCurrentSelection();
+    this.bindEvents();
+
+    // The markup is new, so put back what the visitor was doing in the old one.
+    if (this.isOpen) {
+      this.showPanelState();
+    }
+    if (focused) {
+      [...this.querySelectorAll("button")].find((btn) => this.controlKey(btn) === focused)?.focus();
+    }
+  }
+
+  /** Tells one button of this element from another across renders. */
+  private controlKey(control: Element | null): string {
+    return JSON.stringify({ ...(control as HTMLElement | null)?.dataset });
   }
 
   // ── Configuration ──
 
   private resolveThemes(): void {
-    const themesAttr = this.getAttribute("themes");
-    let source: ThemeConfig[];
-    if (themesAttr) {
-      try {
-        source = JSON.parse(themesAttr);
-      } catch {
-        source = defaultThemes;
-      }
-    } else {
-      source = defaultThemes;
-    }
+    const source = parseThemes(this.getAttribute("themes"));
 
     // The preset no longer filters the theme list — it gates which axis
     // controls are shown (see `enabledAxes`). All of a family's variants stay
@@ -274,8 +337,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       this.currentFamily = this.families[0]?.id || "default";
     }
     // Axes — validate against allow-lists; any stale legacy value resets.
-    const schemeRaw = readStored("theme-scheme") ?? readStored("theme-mode") ?? this.currentScheme;
-    this.currentScheme = oneOf(schemeRaw, ["system", "light", "dark"], "system");
+    this.currentScheme = readSchemeSetting() ?? this.currentScheme;
     // Contrast was persisted by storePreferences() but never restored here, so it
     // fell back to the OS prefers-contrast on every reinit / view transition —
     // flipping to high-contrast on devices that report increased contrast.
@@ -290,13 +352,40 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
   private storePreferences(): void {
     writeStored("theme-family", this.currentFamily);
-    writeStored("theme-scheme", this.currentScheme);
     writeStored("theme-contrast", this.currentContrast);
     writeStored("theme-variation", this.currentVariation);
-    // Derived scheme mirror — kept for the FOUC base script's `scheme-*` class
-    // path and `<theme-toggle>` coexistence.
-    writeStored("theme-mode", this.currentScheme);
+    writeSchemeSetting(this.currentScheme);
   }
+
+  /** Apply, remember and announce a selection made by the visitor or through the public API. */
+  private commitSelection(): void {
+    this.applyCurrentSelection();
+    this.storePreferences();
+    announceThemeChange({
+      source: this,
+      scheme: this.currentScheme,
+      contrast: this.currentContrast,
+      variation: this.currentVariation,
+      family: this.currentFamily,
+    });
+  }
+
+  /** Another element on the page changed the theme. */
+  private readonly handleThemeChange = (event: CustomEvent<ThemeChangeDetail>): void => {
+    const { source, scheme, contrast, variation, family } = event.detail;
+    if (source === this) {
+      return;
+    }
+    this.currentScheme = scheme;
+    this.currentContrast = contrast ?? this.currentContrast;
+    if (variation === "normal" || (variation && this.variations.includes(variation))) {
+      this.currentVariation = variation;
+    }
+    if (family && this.families.some((f) => f.id === family)) {
+      this.currentFamily = family;
+    }
+    this.applyCurrentSelection();
+  };
 
   // ── System preference ──
 
@@ -340,8 +429,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       root.classList.remove(`theme-${t.id}`);
     }
     root.classList.add(`theme-${resolvedId}`);
-    root.classList.remove("scheme-light", "scheme-dark");
-    root.classList.add(`scheme-${effScheme}`);
+    applySchemeClasses(effScheme);
     for (const fam of this.families) {
       root.classList.remove(`family-${fam.id}`);
     }
@@ -351,6 +439,12 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
     const mode = this.applyMode;
 
+    // `.dark` follows along so class-based dark styles match, except in pure
+    // attribute mode, which leaves that class to the site.
+    if (mode !== "attribute") {
+      root.classList.toggle("dark", effScheme === "dark");
+    }
+
     // Inline custom properties — cleared in pure attribute mode so stale inline
     // vars don't beat attribute-driven CSS.
     if (mode === "inline" || mode === "both") {
@@ -359,6 +453,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       }
     } else {
       clearThemeColors(root);
+      removeStored(STORED_COLORS_KEY);
     }
 
     // Data attributes — emitted from the literal effective axis state, so a
@@ -378,7 +473,6 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
     this.updateTriggerIcon(effScheme);
     this.updateActiveStates();
-    this.storePreferences();
   }
 
   /** Show the trigger glyph for the active scheme, or the system glyph when fully system. */
@@ -405,26 +499,14 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     sync("data-variation-option", this.currentVariation);
   }
 
+  /** Set the theme's colors inline on <html>, and store them for the init script to replay before paint. */
   private applyColors(config: ThemeConfig): void {
-    const { colors } = config;
-    const root = document.documentElement;
-    root.style.setProperty("--theme-bg-primary", colors.background.primary);
-    root.style.setProperty("--theme-bg-secondary", colors.background.secondary);
-    root.style.setProperty("--theme-bg-tertiary", colors.background.tertiary);
-    root.style.setProperty("--theme-fg-primary", colors.foreground.primary);
-    root.style.setProperty("--theme-fg-secondary", colors.foreground.secondary);
-    root.style.setProperty("--theme-fg-tertiary", colors.foreground.tertiary);
-    root.style.setProperty("--theme-border-default", colors.border.default);
-    root.style.setProperty("--theme-border-hover", colors.border.hover);
-    root.style.setProperty("--theme-border-focus", colors.border.focus);
-    root.style.setProperty("--theme-interactive-default", colors.interactive.default);
-    root.style.setProperty("--theme-interactive-hover", colors.interactive.hover);
-    root.style.setProperty("--theme-interactive-active", colors.interactive.active);
-    root.style.setProperty("--theme-interactive-disabled", colors.interactive.disabled);
-    root.style.setProperty("--theme-success", colors.semantic.success);
-    root.style.setProperty("--theme-warning", colors.semantic.warning);
-    root.style.setProperty("--theme-error", colors.semantic.error);
-    root.style.setProperty("--theme-info", colors.semantic.info);
+    applyThemeColors(config.colors, document.documentElement);
+    const stored: StoredThemeColors = { scheme: this.effectiveScheme(), vars: themeColorValues(config.colors) };
+    if (!this.showContrastControl || this.currentContrast === "system") {
+      stored.systemContrast = this.effectiveContrast();
+    }
+    writeStored(STORED_COLORS_KEY, JSON.stringify(stored));
   }
 
   /**
@@ -511,13 +593,67 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
   private togglePanel(): void {
     this.isOpen = !this.isOpen;
-    const panel = this.querySelector(".theme-panel");
-    const trigger = this.querySelector("[data-theme-trigger]");
+    this.showPanelState();
+    if (this.isOpen) {
+      (this.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ?? this.menuItems()[0])?.focus();
+    }
+  }
+
+  private menuItems(): HTMLElement[] {
+    return [...this.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+  }
+
+  /** Keyboard support for the menu, as in the ARIA menu button pattern. */
+  private readonly handleKeydown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    const { key } = event;
+    if (!this.isOpen) {
+      if (key === "ArrowDown" || key === "ArrowUp") {
+        event.preventDefault();
+        this.togglePanel();
+      }
+      return;
+    }
+    if (key === "Escape") {
+      event.preventDefault();
+      this.closePanel();
+      this.querySelector<HTMLElement>("[data-theme-trigger]")?.focus();
+      return;
+    }
+    if (key === "Tab") {
+      // Options are not tab stops, so leave from the trigger: Tab goes on to
+      // what follows the element, Shift+Tab to what precedes it.
+      this.querySelector<HTMLElement>("[data-theme-trigger]")?.focus();
+      this.closePanel();
+      return;
+    }
+
+    const items = this.menuItems();
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const targets: Record<string, number> = {
+      ArrowDown: index + 1,
+      ArrowRight: index + 1,
+      ArrowUp: index < 0 ? -1 : index - 1,
+      ArrowLeft: index < 0 ? -1 : index - 1,
+      Home: 0,
+      End: -1,
+    };
+    const target = targets[key];
+    if (target !== undefined) {
+      event.preventDefault();
+      items.at(target % items.length)?.focus();
+    }
+  };
+
+  /** Reflect `isOpen` on the panel and the trigger. */
+  private showPanelState(): void {
     if (this.isOpen) {
       this.resolveSide();
     }
-    panel?.classList.toggle("open", this.isOpen);
-    trigger?.setAttribute("aria-expanded", String(this.isOpen));
+    this.querySelector(".theme-panel")?.classList.toggle("open", this.isOpen);
+    this.querySelector("[data-theme-trigger]")?.setAttribute("aria-expanded", String(this.isOpen));
   }
 
   /**
@@ -534,15 +670,22 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       return;
     }
 
+    const triggerRect = trigger.getBoundingClientRect();
+    // Panel is visibility:hidden but laid out — measurable.
+    const panelRect = panel.getBoundingClientRect();
+
+    // A panel above or below lines up with the trigger's right edge and grows
+    // to the left. Near the left edge of the page it has to go the other way.
+    const roomLeft = triggerRect.right;
+    const roomRight = window.innerWidth - triggerRect.left;
+    inner.dataset["align"] = panelRect.width <= roomLeft || roomLeft >= roomRight ? "end" : "start";
+
     const explicit = this.expandSide;
     let side: "start" | "end";
     if (explicit === "start" || explicit === "end") {
       side = explicit;
     } else {
       const axis = inner.dataset["direction"] === "horizontal" ? "horizontal" : "vertical";
-      const triggerRect = trigger.getBoundingClientRect();
-      // Panel is visibility:hidden but laid out — measurable.
-      const panelRect = panel.getBoundingClientRect();
       const gap = 6; // matches CSS 0.375rem offset
       if (axis === "horizontal") {
         const roomEnd = window.innerWidth - triggerRect.right - gap;
@@ -562,8 +705,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       return;
     }
     this.isOpen = false;
-    this.querySelector(".theme-panel")?.classList.remove("open");
-    this.querySelector("[data-theme-trigger]")?.setAttribute("aria-expanded", "false");
+    this.showPanelState();
   }
 
   // ── Direction ──
@@ -620,7 +762,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         "click",
         () => {
           this.currentFamily = btn.dataset["familyOption"] || this.currentFamily;
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
@@ -633,7 +775,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         "click",
         () => {
           this.currentScheme = oneOf(btn.dataset["schemeOption"], ["system", "light", "dark"], this.currentScheme);
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
@@ -647,7 +789,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
             ["system", "normal", "more"],
             this.currentContrast,
           );
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
@@ -657,11 +799,13 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         "click",
         () => {
           this.currentVariation = btn.dataset["variationOption"] || this.currentVariation;
-          this.applyCurrentSelection();
+          this.commitSelection();
         },
         { passive: true },
       );
     }
+
+    this.addEventListener("keydown", this.handleKeydown);
 
     // Outside click
     document.addEventListener("click", this.handleOutsideClick);
@@ -721,9 +865,9 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   };
 
   private initSwatches(): void {
-    for (const fam of this.families) {
-      const swatch = this.querySelector<HTMLElement>(`[data-family-swatch="${fam.id}"]`);
-      if (!swatch) {
+    for (const swatch of this.querySelectorAll<HTMLElement>("[data-family-swatch]")) {
+      const fam = this.families.find((f) => f.id === swatch.dataset["familySwatch"]);
+      if (!fam) {
         continue;
       }
       const lightVariant =
@@ -749,7 +893,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       : `<path d="M17 12.5A7.5 7.5 0 1 1 7.5 3a6 6 0 0 0 9.5 9.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
   }
 
-  private contrastIconSvg(value: ContrastSetting): string {
+  private contrastIconSvg(value: ThemeContrastSetting): string {
     if (value === "system") {
       return this.systemIconSvg();
     }
@@ -775,8 +919,10 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   }
 
   /** Build one axis option button. */
-  private optionButton(attr: string, value: string, label: string, iconSvg: string): string {
-    return `<button type="button" class="theme-option-btn" role="menuitemradio" aria-checked="false"
+  private optionButton(attr: string, rawValue: string, rawLabel: string, iconSvg: string): string {
+    const value = escapeHtml(rawValue);
+    const label = escapeHtml(rawLabel);
+    return `<button type="button" class="theme-option-btn" role="menuitemradio" tabindex="-1" aria-checked="false"
       ${attr}="${value}" aria-label="${label}" title="${label}">
       ${this.svgWrap(iconSvg, 'class="option-icon"')}
       ${this.showLabels ? `<span class="option-label">${label}</span>` : ""}
@@ -784,9 +930,10 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   }
 
   /** Build a labelled section wrapping a row of option buttons. */
-  private panelSection(label: string, optionsHtml: string, extraClass = ""): string {
-    return `<div class="panel-section ${extraClass}">
-        <div class="section-label">${label}</div>
+  private panelSection(rawLabel: string, optionsHtml: string, extraClass = ""): string {
+    const label = escapeHtml(rawLabel);
+    return `<div class="panel-section ${extraClass}" role="group" aria-label="${label}">
+        <div class="section-label" aria-hidden="true">${label}</div>
         <div class="section-options">${optionsHtml}</div>
       </div>`;
   }
@@ -798,6 +945,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   // ── Render ──
 
   private render(): void {
+    const text = { ...DEFAULT_LABELS, ...parseLabels(this.getAttribute("labels")) };
+
     // Fixed trigger glyphs keyed on the active scheme (or system).
     const triggerGlyphs: Array<[string, string]> = [
       ["system", this.systemIconSvg()],
@@ -813,54 +962,57 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     // Family (only when more than one family is loaded)
     if (this.hasMultipleFamilies) {
       const familyButtons = this.families
-        .map(
-          (fam) => `<button type="button" class="theme-option-btn family-btn" role="menuitemradio" aria-checked="false"
-              data-family-option="${fam.id}" aria-label="${fam.label}" title="${fam.label}">
-              <span class="option-swatch" data-family-swatch="${fam.id}"></span>
-              ${this.showLabels ? `<span class="option-label">${fam.label}</span>` : ""}
-            </button>`,
-        )
+        .map((fam) => {
+          const id = escapeHtml(fam.id);
+          const label = escapeHtml(fam.label);
+          return `<button type="button" class="theme-option-btn family-btn" role="menuitemradio" tabindex="-1" aria-checked="false"
+              data-family-option="${id}" aria-label="${label}" title="${label}">
+              <span class="option-swatch" data-family-swatch="${id}"></span>
+              ${this.showLabels ? `<span class="option-label">${label}</span>` : ""}
+            </button>`;
+        })
         .join("");
-      sections.push(this.panelSection("Theme", familyButtons, "family-section"));
+      sections.push(this.panelSection(text.family, familyButtons, "family-section"));
     }
 
     // Scheme (always)
     const schemeButtons = [
-      this.optionButton("data-scheme-option", "system", "System", this.systemIconSvg()),
-      this.optionButton("data-scheme-option", "light", "Light", this.schemeIconSvg("light")),
-      this.optionButton("data-scheme-option", "dark", "Dark", this.schemeIconSvg("dark")),
+      this.optionButton("data-scheme-option", "system", text.system, this.systemIconSvg()),
+      this.optionButton("data-scheme-option", "light", text.light, this.schemeIconSvg("light")),
+      this.optionButton("data-scheme-option", "dark", text.dark, this.schemeIconSvg("dark")),
     ].join("");
-    sections.push(this.panelSection("Scheme", schemeButtons));
+    sections.push(this.panelSection(text.scheme, schemeButtons));
 
     // Contrast (gated)
     if (this.showContrastControl) {
       const contrastButtons = [
-        this.optionButton("data-contrast-option", "system", "System", this.contrastIconSvg("system")),
-        this.optionButton("data-contrast-option", "normal", "Normal", this.contrastIconSvg("normal")),
-        this.optionButton("data-contrast-option", "more", "High contrast", this.contrastIconSvg("more")),
+        this.optionButton("data-contrast-option", "system", text.system, this.contrastIconSvg("system")),
+        this.optionButton("data-contrast-option", "normal", text.normal, this.contrastIconSvg("normal")),
+        this.optionButton("data-contrast-option", "more", text.more, this.contrastIconSvg("more")),
       ].join("");
-      sections.push(this.panelSection("Contrast", contrastButtons));
+      sections.push(this.panelSection(text.contrast, contrastButtons));
     }
 
     // Color-vision (gated)
     if (this.showVariationControl) {
+      const labelFor = (id: string): string => (text as ThemeControllerLabels)[id] ?? this.titleCase(id);
       const variationButtons = [
-        this.optionButton("data-variation-option", "normal", "Normal", this.variationIconSvg("normal")),
+        this.optionButton("data-variation-option", "normal", text.normal, this.variationIconSvg("normal")),
         ...this.variations.map((v) =>
-          this.optionButton("data-variation-option", v, this.titleCase(v), this.variationIconSvg(v)),
+          this.optionButton("data-variation-option", v, labelFor(v), this.variationIconSvg(v)),
         ),
       ].join("");
-      sections.push(this.panelSection("Color vision", variationButtons));
+      sections.push(this.panelSection(text.variation, variationButtons));
     }
 
-    const panelContent = sections.join('<div class="panel-divider"></div>');
+    const panelContent = sections.join('<div class="panel-divider" role="separator"></div>');
 
     this.innerHTML = `
       <div class="theme-controller-inner">
-        <button type="button" class="theme-trigger" aria-label="Toggle theme menu" aria-expanded="false" data-theme-trigger>
+        <button type="button" class="theme-trigger" aria-label="${escapeHtml(text.trigger)}" aria-haspopup="menu" aria-expanded="false" data-theme-trigger>
           ${triggerIcons}
         </button>
-        <div class="theme-panel" role="menu" aria-label="Theme selection">
+        <div class="theme-panel" role="menu" aria-label="${escapeHtml(text.menu)}">
           ${panelContent}
         </div>
       </div>
@@ -880,25 +1032,25 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   /** Set the active family by ID. */
   setFamily(familyId: string): void {
     this.currentFamily = familyId;
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Set the scheme axis: 'system' | 'light' | 'dark'. */
-  setScheme(scheme: SchemeSetting): void {
+  setScheme(scheme: ThemeSchemeSetting): void {
     this.currentScheme = scheme;
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Set the contrast axis: 'system' | 'normal' | 'more'. */
-  setContrast(contrast: ContrastSetting): void {
+  setContrast(contrast: ThemeContrastSetting): void {
     this.currentContrast = contrast;
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Set the color-vision axis: 'normal' or a variation id (e.g. 'protanopia'). */
   setVariation(variation: string): void {
     this.currentVariation = variation || "normal";
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /**
@@ -929,7 +1081,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
         this.currentVariation = "normal";
       }
     }
-    this.applyCurrentSelection();
+    this.commitSelection();
   }
 
   /** Get all available theme configs. */
@@ -1011,6 +1163,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     .theme-panel.open {
       opacity: 1;
       visibility: visible;
+      /* Visible at once, or the option could not take focus on opening. */
+      transition: opacity 0.2s ease, transform 0.2s ease;
     }
     /* Vertical expand: end = below trigger, start = above trigger */
     [data-direction="vertical"][data-side="end"] .theme-panel {
@@ -1028,6 +1182,10 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     }
     [data-direction="vertical"][data-side="start"] .theme-panel.open {
       transform: translateY(0);
+    }
+    [data-direction="vertical"][data-align="start"] .theme-panel {
+      right: auto;
+      left: 0;
     }
     /* Horizontal expand: end = right of trigger, start = left of trigger */
     [data-direction="horizontal"][data-side="end"] .theme-panel {

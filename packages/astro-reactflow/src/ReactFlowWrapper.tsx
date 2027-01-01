@@ -19,6 +19,7 @@ import {
 } from "@xyflow/react";
 import {
   type CSSProperties,
+  type KeyboardEvent,
   type RefObject,
   useCallback,
   useEffect,
@@ -28,6 +29,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type ExportFormat, exportDiagram, exportFileName } from "./export-image";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
 
@@ -301,6 +303,21 @@ const useResolvedColorMode = (colorMode: "auto" | "light" | "dark"): ColorMode =
   return resolved;
 };
 
+/** Wrap Tab around inside focus mode, so focus does not move into the page that it covers. */
+const keepTabInside = (event: KeyboardEvent<HTMLDivElement>): void => {
+  if (event.key !== "Tab") {
+    return;
+  }
+  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")].filter(
+    (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
+  );
+  const leavingFrom = event.shiftKey ? stops[0] : stops.at(-1);
+  if (document.activeElement === leavingFrom) {
+    event.preventDefault();
+    (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+  }
+};
+
 function ReactFlowWrapperInner({
   nodes: nodeDefs,
   edges: edgeDefs,
@@ -323,13 +340,14 @@ function ReactFlowWrapperInner({
   enableExport = false,
   hideAttribution = false,
 }: Readonly<ReactFlowWrapperProps>) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [savedViewport, setSavedViewport] = useState<Viewport | null>(null);
 
   const resolvedColorMode = useResolvedColorMode(colorMode);
   const miniMapDimensions = useMiniMapDimensions(miniMapSize, paneRef);
-  const { fitView: fitViewFn, getViewport, setViewport } = useReactFlow();
+  const { fitView: fitViewFn, getInternalNode, getNodes, getNodesBounds, getViewport, setViewport } = useReactFlow();
 
   // Unique id so multiple diagrams on one page don't share a <Background> pattern.
   const diagramId = useId();
@@ -353,8 +371,9 @@ function ReactFlowWrapperInner({
           type: node.type || "default",
           position: node.position,
           data: { label: node.label },
-          // Provide measured dimensions so the minimap can render before layout.
-          measured: { width: 150, height: 40 },
+          // Keep the size React Flow measured when the props change: it does not measure
+          // a node again unless it resizes. The default lets the minimap render before layout.
+          measured: getInternalNode(node.id)?.measured ?? { width: 150, height: 40 },
         };
         // Only attach optional keys when present (exactOptionalPropertyTypes).
         if (node.style) rfNode.style = node.style;
@@ -363,12 +382,16 @@ function ReactFlowWrapperInner({
         if (node.extent) rfNode.extent = node.extent;
         return rfNode;
       }),
-    [nodeDefs],
+    [nodeDefs, getInternalNode],
   );
+
+  const nodeLabels = useMemo(() => new Map(nodeDefs.map(({ id, label }) => [id, label])), [nodeDefs]);
 
   const initialEdges: Edge[] = useMemo(
     () =>
       edgeDefs.map((edge) => {
+        // React Flow's own name for an edge uses the node ids.
+        const [from, to] = [edge.source, edge.target].map((id) => nodeLabels.get(id) || id);
         const strokeWidth = edge.strokeWidth ?? defaultStrokeWidth;
 
         const reactFlowEdge: Edge = {
@@ -377,6 +400,7 @@ function ReactFlowWrapperInner({
           target: edge.target,
           type: edge.type || "smoothstep",
           style: { ...edge.style, strokeWidth },
+          ariaLabel: `${from} to ${to}${edge.label ? `: ${edge.label}` : ""}`,
         };
         if (edge.label !== undefined) reactFlowEdge.label = edge.label;
         if (edge.animated !== undefined) reactFlowEdge.animated = edge.animated;
@@ -391,13 +415,15 @@ function ReactFlowWrapperInner({
 
         return reactFlowEdge;
       }),
-    [edgeDefs, defaultMarkerEnd, defaultStrokeWidth],
+    [edgeDefs, nodeLabels, defaultMarkerEnd, defaultStrokeWidth],
   );
 
   const [nodes, _setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  // Use the freshly-derived edges for static diagrams so prop changes show up.
+  // Static diagrams render straight from the props, so prop changes show up.
+  // Interactive ones own their state: re-syncing would undo what the visitor moved.
+  const nodesToRender = interactive ? nodes : initialNodes;
   const edgesToRender = interactive ? edges : initialEdges;
 
   const onConnect: OnConnect = useCallback(
@@ -452,7 +478,7 @@ function ReactFlowWrapperInner({
     if (!isFocusMode) {
       return;
     }
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         toggleFocusMode();
       }
@@ -460,6 +486,15 @@ function ReactFlowWrapperInner({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isFocusMode, toggleFocusMode]);
+
+  // Focus mode covers the page, so it goes in the top layer: `position: fixed`
+  // alone is confined by an ancestor with a transform, and sits below anything
+  // with a higher z-index. Browsers without popovers keep the fixed position.
+  useLayoutEffect(() => {
+    if (isFocusMode) {
+      wrapperRef.current?.showPopover?.();
+    }
+  }, [isFocusMode]);
 
   // Dev-only nudge when the diagram has no size (a common React Flow footgun).
   // Skipped under test runners: jsdom/happy-dom never lay out, so offset sizes
@@ -480,22 +515,20 @@ function ReactFlowWrapperInner({
   }, []);
 
   const downloadImage = useCallback(
-    async (format: "png" | "svg") => {
+    async (format: ExportFormat) => {
       const pane = paneRef.current;
       if (!pane) {
         return;
       }
       try {
-        // Loaded on the first export so that pages with a diagram do not pay for it.
-        const { toPng, toSvg } = await import("html-to-image");
-        const exportFunction = format === "png" ? toPng : toSvg;
-        const dataUrl = await exportFunction(pane, {
-          backgroundColor: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
-          width: pane.offsetWidth,
-          height: pane.offsetHeight,
+        const dataUrl = await exportDiagram({
+          pane,
+          bounds: getNodesBounds(getNodes()),
+          format,
+          fallbackBackground: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
         });
         const link = document.createElement("a");
-        link.download = `diagram.${format}`;
+        link.download = exportFileName(title, format);
         link.href = dataUrl;
         link.click();
         link.remove();
@@ -503,7 +536,7 @@ function ReactFlowWrapperInner({
         console.error("Error exporting diagram:", error);
       }
     },
-    [resolvedColorMode],
+    [resolvedColorMode, title, getNodes, getNodesBounds],
   );
 
   const focusButtonLabel = isFocusMode ? "Exit focus mode (Esc)" : "Enter focus mode";
@@ -518,6 +551,16 @@ function ReactFlowWrapperInner({
     ? {}
     : { width: toCssDimension(width), height: toCssDimension(height), ...style };
 
+  const roleProps = isFocusMode
+    ? ({
+        popover: "manual",
+        role: "dialog",
+        "aria-modal": true,
+        "aria-label": title ?? "Diagram",
+        onKeyDown: keepTabInside,
+      } as const)
+    : ({ role: "figure", "aria-label": title ?? "Diagram" } as const);
+
   // Only wire interaction handlers when interactive (avoids passing `undefined`
   // to optional props under exactOptionalPropertyTypes).
   const interactionProps = interactive ? { onNodesChange, onEdgesChange, onConnect } : {};
@@ -526,11 +569,17 @@ function ReactFlowWrapperInner({
   const backgroundColorProp = bgVariant === BackgroundVariant.Lines ? { color: linesColor } : {};
 
   return (
-    <div className={containerClassName} data-color-mode={resolvedColorMode} style={containerStyle}>
+    <div
+      ref={wrapperRef}
+      className={containerClassName}
+      data-color-mode={resolvedColorMode}
+      style={containerStyle}
+      {...roleProps}
+    >
       {title && !isFocusMode && <div className="reactflow-title">{title}</div>}
       <div className="reactflow-pane" ref={paneRef}>
         <ReactFlow
-          nodes={nodes}
+          nodes={nodesToRender}
           edges={edgesToRender}
           {...interactionProps}
           fitView={fitView}
@@ -539,6 +588,10 @@ function ReactFlowWrapperInner({
           // directly works on both majors without passing a prop one of them
           // would forward to the DOM as an unknown attribute.
           className={resolvedColorMode}
+          // Static nodes and edges have nothing to operate, so they are not tab stops.
+          // React Flow would also tell screen readers to press Enter to select them.
+          nodesFocusable={interactive}
+          edgesFocusable={interactive}
           nodesDraggable={interactive}
           nodesConnectable={interactive}
           elementsSelectable={interactive}

@@ -5,6 +5,9 @@ import ReactFlowWrapper, { type DiagramEdge, type DiagramNode } from "../src/Rea
 
 // Mock @xyflow/react to avoid full canvas rendering in happy-dom. Each mocked
 // element surfaces the props it received so we can assert on them.
+/** Nodes React Flow has measured. */
+const internalNodes = new Map<string, { measured: { width: number; height: number } }>();
+
 vi.mock("@xyflow/react", async () => {
   const actual = await vi.importActual("@xyflow/react");
   return {
@@ -32,6 +35,7 @@ vi.mock("@xyflow/react", async () => {
       fitView: vi.fn(),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
       setViewport: vi.fn(),
+      getInternalNode: (id: string) => internalNodes.get(id),
     }),
     // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
     useNodesState: (initialNodes: any) => [initialNodes, vi.fn(), vi.fn()],
@@ -180,6 +184,36 @@ describe("ReactFlowWrapper", () => {
       await waitFor(() => expect(document.body.style.overflow).toBe(""));
     });
 
+    it("is a named modal dialog while open, and not otherwise", async () => {
+      render(<ReactFlowWrapper nodes={nodes} edges={edges} title="Focus Test" />);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
+      const dialog = await screen.findByRole("dialog", { name: "Focus Test" });
+      expect(dialog).toHaveAttribute("aria-modal", "true");
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("wraps Tab around inside the dialog", async () => {
+      render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport />);
+      fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
+      const dialog = await screen.findByRole("dialog", { name: "Diagram" });
+      const stops = [...dialog.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")].filter(
+        (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
+      );
+      const [first, last] = [stops[0], stops.at(-1)] as [HTMLElement, HTMLElement];
+
+      last.focus();
+      fireEvent.keyDown(last, { key: "Tab" });
+      expect(document.activeElement).toBe(first);
+      fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(last);
+      expect(fireEvent.keyDown(last, { key: "a" })).toBe(true);
+      // Everywhere else the browser moves focus.
+      stops[1]?.focus();
+      expect(fireEvent.keyDown(stops[1] as HTMLElement, { key: "Tab" })).toBe(true);
+    });
+
     it("shows the title in the focus-mode panel", async () => {
       const { container } = render(<ReactFlowWrapper nodes={nodes} edges={edges} title="Focus Test" />);
       fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
@@ -195,6 +229,27 @@ describe("ReactFlowWrapper", () => {
       document.body.style.overflow = "hidden";
       unmount();
       expect(document.body.style.overflow).toBe("");
+    });
+  });
+
+  describe("prop updates", () => {
+    const renamed = nodes.map((node) => ({ ...node, label: `${node.label} v2` }));
+
+    it("shows changed nodes on a static diagram", () => {
+      const { rerender } = render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      rerender(<ReactFlowWrapper nodes={renamed} edges={edges} />);
+      // biome-ignore lint/suspicious/noExplicitAny: parsed JSON from the mock
+      expect(flowProps().nodes.map((node: any) => node.data.label)).toEqual(renamed.map((node) => node.label));
+    });
+
+    it("keeps the measured size of a node that is already on the canvas", () => {
+      const id = nodes[0]?.id as string;
+      const { rerender } = render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      expect(flowProps().nodes[0].measured).toEqual({ width: 150, height: 40 });
+      internalNodes.set(id, { measured: { width: 900, height: 600 } });
+      rerender(<ReactFlowWrapper nodes={renamed} edges={edges} />);
+      expect(flowProps().nodes[0].measured).toEqual({ width: 900, height: 600 });
+      internalNodes.clear();
     });
   });
 

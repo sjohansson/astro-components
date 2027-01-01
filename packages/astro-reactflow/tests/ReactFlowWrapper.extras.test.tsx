@@ -28,6 +28,9 @@ vi.mock("html-to-image", () => {
   };
 });
 
+/** Nodes React Flow has measured. */
+const internalNodes = new Map<string, { measured: { width: number; height: number } }>();
+
 vi.mock("@xyflow/react", async () => {
   const actual = await vi.importActual("@xyflow/react");
   return {
@@ -60,6 +63,9 @@ vi.mock("@xyflow/react", async () => {
       fitView: (...args: unknown[]) => fitView(...args),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
       setViewport: vi.fn(),
+      getInternalNode: (id: string) => internalNodes.get(id),
+      getNodes: vi.fn(() => []),
+      getNodesBounds: vi.fn(() => ({ x: -50, y: 20, width: 600, height: 400 })),
     }),
     // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
     useNodesState: (initialNodes: any) => [initialNodes, vi.fn(), vi.fn()],
@@ -357,17 +363,28 @@ describe("image export", () => {
     expect(toPng.mock.calls[0]?.[1]).toMatchObject({ backgroundColor: "#1a1a1a" });
   });
 
-  it("passes the pane size to the exporter", async () => {
+  it("sizes the image to the whole diagram, not to the pane", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const restore = stubOffsets(640, 480);
     try {
       render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport />);
       fireEvent.click(screen.getByRole("button", { name: /Export as PNG/i }));
       await waitFor(() => expect(click).toHaveBeenCalled());
-      expect(toPng.mock.calls[0]?.[1]).toMatchObject({ width: 640, height: 480 });
+      // The 600×400 node bounds plus 40px on each side.
+      expect(toPng.mock.calls[0]?.[1]).toMatchObject({ width: 680, height: 480 });
     } finally {
       restore();
     }
+  });
+
+  it("names the file after the title", async () => {
+    let fileName = "";
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      fileName = this.download;
+    });
+    render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport title="Order Flow (v2)" />);
+    fireEvent.click(screen.getByRole("button", { name: /Export as SVG/i }));
+    await waitFor(() => expect(fileName).toBe("order-flow-v2.svg"));
   });
 
   it("logs a failed export instead of throwing", async () => {
@@ -495,5 +512,38 @@ describe("focus mode viewport", () => {
     render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
     fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
     await waitFor(() => expect(fitView).toHaveBeenCalledWith({ padding: "6.5%", duration: 400 }));
+  });
+});
+
+describe("accessible names", () => {
+  const diagram: { nodes: DiagramNode[]; edges: DiagramEdge[] } = {
+    nodes: [
+      { id: "1", label: "Start", position: { x: 0, y: 0 } },
+      { id: "2", label: "Check", position: { x: 0, y: 100 } },
+      { id: "3", label: "", position: { x: 0, y: 200 } },
+    ],
+    edges: [
+      { id: "a", source: "1", target: "2" },
+      { id: "b", source: "2", target: "3", label: "ok" },
+    ],
+  };
+
+  it("names the figure after the title", () => {
+    const { rerender } = render(<ReactFlowWrapper {...diagram} title="Release" />);
+    expect(screen.getByRole("figure", { name: "Release" })).toBeInTheDocument();
+    rerender(<ReactFlowWrapper {...diagram} />);
+    expect(screen.getByRole("figure", { name: "Diagram" })).toBeInTheDocument();
+  });
+
+  it("names edges after the nodes they join, and their own label", () => {
+    render(<ReactFlowWrapper {...diagram} />);
+    const names = flowHandlers.edges.map((edge: { ariaLabel: string }) => edge.ariaLabel);
+    expect(names).toEqual(["Start to Check", "Check to 3: ok"]);
+  });
+
+  it.each([true, false])("makes nodes and edges tab stops only when interactive: %s", (interactive) => {
+    render(<ReactFlowWrapper {...diagram} interactive={interactive} />);
+    expect(flowHandlers.nodesFocusable).toBe(interactive);
+    expect(flowHandlers.edgesFocusable).toBe(interactive);
   });
 });

@@ -22,6 +22,7 @@ export {
   clientIp,
   DEFAULT_IP_HEADERS,
   DEFAULT_MAX_BODY_LENGTH,
+  DEFAULT_TIMEOUT,
   type Relay,
   type RelayForward,
   type RelayHeaders,

@@ -4,10 +4,10 @@ This guide will help you get started with developing, building, and publishing A
 
 ## Initial Setup
 
-1. **Install pnpm 11** (if not already installed):
+1. **Install pnpm 12** (if not already installed):
 
    ```bash
-   npm install -g pnpm@11
+   npm install -g pnpm@12
    ```
 
    The exact version is pinned in the `packageManager` field of the root `package.json`, and pnpm switches to it
@@ -17,12 +17,6 @@ This guide will help you get started with developing, building, and publishing A
 
    ```bash
    pnpm install
-   ```
-
-3. **Install Git hooks**:
-
-   ```bash
-   pnpm prepare
    ```
 
 ## Development Workflow
@@ -80,10 +74,7 @@ git commit -m "feat(astro-theme-toggle): add keyboard navigation"
 git push origin feature/my-new-feature
 ```
 
-The pre-commit hook will:
-
-- Run Biome to lint and format your code
-- Check markdown files with markdownlint
+There are no Git hooks, so run `pnpm check` before you commit.
 
 ### Creating a Pull Request
 
@@ -252,7 +243,7 @@ The `repository.url` in each `package.json` must match the GitHub repository exa
 
 ## Need Help?
 
-- Check [CONTRIBUTING.md](./CONTRIBUTING.md)
+- Check [CONTRIBUTING.md](../CONTRIBUTING.md)
 - Open an issue on GitHub
 - Review existing issues and PRs
 

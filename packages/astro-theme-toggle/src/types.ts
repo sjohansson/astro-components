@@ -4,6 +4,9 @@
  */
 export type ThemeScheme = "light" | "dark";
 
+/** A scheme choice: follow the OS, or a fixed scheme. */
+export type ThemeSchemeSetting = "system" | ThemeScheme;
+
 /**
  * Contrast level a theme is tuned for. An orthogonal accessibility axis —
  * independent of scheme and color-vision.
@@ -11,6 +14,48 @@ export type ThemeScheme = "light" | "dark";
  * - 'more': enhanced contrast (mirrors the `prefers-contrast: more` media query)
  */
 export type ThemeContrast = "normal" | "more";
+
+/** A contrast choice: follow the OS, or a fixed contrast. */
+export type ThemeContrastSetting = "system" | ThemeContrast;
+
+/** `detail` of the `theme-change` event on `document`. */
+export interface ThemeChangeDetail {
+  /** The element that made the change. */
+  source: Element;
+  /** What was picked, so `system` when the theme follows the OS. */
+  scheme: ThemeSchemeSetting;
+  /** The other axes. Only <theme-controller> has them. */
+  contrast?: ThemeContrastSetting;
+  variation?: string;
+  family?: string;
+}
+
+/** Text of `<theme-controller>`, for its `labels` attribute. Leave out what should stay in English. */
+export interface ThemeControllerLabels {
+  /** Name of the button. */
+  trigger?: string;
+  /** Name of the menu. */
+  menu?: string;
+  family?: string;
+  scheme?: string;
+  contrast?: string;
+  variation?: string;
+  system?: string;
+  light?: string;
+  dark?: string;
+  /** Normal contrast, and normal color vision. */
+  normal?: string;
+  /** High contrast. */
+  more?: string;
+  /** Color-vision options by id, such as `protanopia`. */
+  [variation: string]: string | undefined;
+}
+
+declare global {
+  interface DocumentEventMap {
+    "theme-change": CustomEvent<ThemeChangeDetail>;
+  }
+}
 
 /**
  * The three independent axes a theme is selected along. Presets enable a

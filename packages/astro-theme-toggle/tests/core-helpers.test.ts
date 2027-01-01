@@ -108,10 +108,10 @@ describe("initTheme()", () => {
     }
   });
 
-  it("adds no scheme class when the mode is explicit", () => {
+  it("applies an explicit choice", () => {
     localStorage.setItem("theme-mode", "dark");
     initTheme();
-    expect(root().classList.contains("scheme-dark")).toBe(false);
+    expect(root().classList.contains("scheme-dark")).toBe(true);
     expect(root().classList.contains("scheme-light")).toBe(false);
   });
 
@@ -135,6 +135,7 @@ describe("initTheme()", () => {
   it("derives scheme and contrast from the OS while both axes follow the system", () => {
     localStorage.setItem("theme-attr-name", "data-theme");
     localStorage.setItem("theme-resolved-id", "high-contrast-dark");
+    localStorage.setItem("theme-resolved-contrast", "normal");
     const restore = stubMatchMedia(() => true);
     try {
       initTheme();
@@ -148,6 +149,7 @@ describe("initTheme()", () => {
   it("falls back to normal contrast when the OS reports no contrast preference", () => {
     localStorage.setItem("theme-attr-name", "data-theme");
     localStorage.setItem("theme-resolved-id", "light");
+    localStorage.setItem("theme-resolved-contrast", "normal");
     const restore = stubMatchMedia(() => false);
     try {
       initTheme();
