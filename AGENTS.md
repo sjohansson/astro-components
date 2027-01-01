@@ -35,6 +35,7 @@ playwright.config.ts     # Browser test config; serves the built examples
 tsconfig.json            # Root TypeScript config (all packages extend this)
 tsconfig.tests.json      # Same, for the tests (allows dot access on index signatures, as Biome wants)
 biome.json               # Linter & formatter config
+size-limits.json         # Most each package may add to a page, gzipped
 ```
 
 ## Tech Stack
@@ -170,6 +171,9 @@ pnpm typecheck
 # Check what each built package would publish: exports, types, files (build first)
 pnpm check:packages
 
+# Check what each built package adds to a page against size-limits.json (build first)
+pnpm check:size
+
 # Lint & format (biome)
 pnpm lint                # check
 pnpm lint:fix            # auto-fix
@@ -198,6 +202,14 @@ pnpm changeset:publish   # build + publish to npm
 - `shared/` holds source used by more than one package, imported by relative path. tsdown bundles it into each package,
   so the packages stay free of dependencies on each other. A change there needs a changeset for every package that uses it.
 - `"astro"` is always externalized; package-specific externals are configured per package.
+
+### Package Size
+
+- `pnpm check:size` bundles one entry per component the way a site would, without peer dependencies, and fails when the
+  gzipped size is over its limit in `size-limits.json`. `load` is fetched with the page, `later` by a dynamic import.
+- Over the limit: make it smaller first. Raise the limit only when the feature is worth the bytes, and say so in the PR.
+- A new component gets its own entry. Limits sit 5–10 % above the current size; the trackers get more room, because
+  their updates come from upstream.
 
 ### Web Components
 
@@ -296,7 +308,8 @@ GitHub Actions (`.github/workflows/`):
   - `test` job: Vitest run + coverage upload to Codecov (Node 26)
   - `compat` job: tests, build and the built CLIs on Node 22 and 24, the other versions in `engines`
   - `browser` job: Builds packages and examples, then runs the Playwright tests in Chromium (Node 26)
-  - `build` job: Build all packages, verify `dist/` directories exist, build the examples (Node 26)
+  - `build` job: Build all packages, verify `dist/` directories exist, check published files and sizes, build the
+    examples (Node 26)
 - **release.yml** — runs on push to `main`:
   - Changesets action: creates release PRs, or publishes to npm and then pushes a git tag and creates a GitHub
     release for each published package (Node 26). The action major must match the Changesets CLI major (action v2

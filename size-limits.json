@@ -1,0 +1,45 @@
+[
+  {
+    "name": "React Flow diagram",
+    "package": "astro-reactflow",
+    "code": "import { ReactFlowWrapper } from '@sjohansson/astro-reactflow'; window.wrapper = ReactFlowWrapper;",
+    "load": 6100,
+    "later": 5200
+  },
+  {
+    "name": "Theme toggle",
+    "package": "astro-theme-toggle",
+    "code": "import { registerThemeToggle } from '@sjohansson/astro-theme-toggle'; registerThemeToggle();",
+    "load": 2650
+  },
+  {
+    "name": "Theme controller",
+    "package": "astro-theme-toggle",
+    "code": "import { registerThemeController } from '@sjohansson/astro-theme-toggle'; registerThemeController();",
+    "load": 9500
+  },
+  {
+    "name": "Version note",
+    "package": "astro-version-note",
+    "code": "import { registerVersionNote } from '@sjohansson/astro-version-note'; registerVersionNote();",
+    "load": 2550
+  },
+  {
+    "name": "Vote buttons",
+    "package": "astro-votes",
+    "code": "import { configureVotes, registerVoteButtons } from '@sjohansson/astro-votes'; configureVotes({ transport: 'umami' }); registerVoteButtons();",
+    "load": 2700
+  },
+  {
+    "name": "Umami tracker",
+    "package": "astro-umami",
+    "code": "import { startUmami } from '@sjohansson/astro-umami/client'; startUmami({ websiteId: 'x' });",
+    "load": 6000
+  },
+  {
+    "name": "Plausible tracker",
+    "package": "astro-plausible",
+    "code": "import { startPlausible } from '@sjohansson/astro-plausible/client'; startPlausible({ domain: 'example.com' });",
+    "load": 4000
+  }
+]
