@@ -1,7 +1,9 @@
 /**
  * <theme-toggle> — Simple light/dark toggle button.
  *
- * Framework-agnostic Web Component. Works in any HTML page.
+ * Framework-agnostic Web Component. Works in any HTML page. Follows the OS
+ * preference, also when it changes, until the visitor clicks; the choice is then
+ * stored and used from there on.
  *
  * @example
  * ```html
@@ -29,6 +31,8 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   private lastAttributeName: string | undefined;
   /** What the visitor picked on this page, for when it cannot be stored. */
   private choice: string | undefined;
+  /** Kept so the listener can be released: matchMedia() returns a new object each call. */
+  private systemQuery: MediaQueryList | undefined;
 
   /**
    * Companion dimensions the toggle does NOT own — these belong to
@@ -52,11 +56,15 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     this.button?.addEventListener("click", this.handleClick);
     // Support Astro View Transitions if available
     document.addEventListener("astro:after-swap", this.reinit);
+    this.systemQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    this.systemQuery.addEventListener("change", this.handleSystemChange);
   }
 
   disconnectedCallback(): void {
     this.button?.removeEventListener("click", this.handleClick);
     document.removeEventListener("astro:after-swap", this.reinit);
+    this.systemQuery?.removeEventListener("change", this.handleSystemChange);
+    this.systemQuery = undefined;
   }
 
   attributeChangedCallback(): void {
@@ -90,7 +98,13 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
 
   private readonly handleClick = (): void => {
     this.choice = this.getTheme() === "dark" ? "light" : "dark";
+    writeStored("theme", this.choice);
     this.applyTheme(this.choice);
+  };
+
+  /** Re-apply when the OS switches. A choice by the visitor wins, see getTheme(). */
+  private readonly handleSystemChange = (): void => {
+    this.applyTheme(this.getTheme());
   };
 
   private getTheme(): string {
@@ -126,8 +140,6 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     // Icon state is independent of apply mode.
     this.sunIcon?.classList.toggle("hidden", isDark);
     this.moonIcon?.classList.toggle("hidden", !isDark);
-
-    writeStored("theme", theme);
   }
 
   /**
