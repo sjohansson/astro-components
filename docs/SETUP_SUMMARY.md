@@ -10,7 +10,7 @@ A fully configured, production-ready monorepo for publishing Astro components wi
 
 ### Core Technologies
 
-- **Node.js 24**: Latest LTS with enhanced performance
+- **Node.js 26**: Latest LTS with enhanced performance
 - **pnpm 11**: Fast, efficient package manager with workspace support
 - **TypeScript 6**: Strict type checking with latest features
 - **Astro 5, 6, or 7**: Modern web framework (peer dependency; dev-pinned to 7)

@@ -26,9 +26,11 @@
       "labels": ["dependencies", "astro"]
     },
     {
+      "description": "Held below 7 until Astro supports it: @astrojs/check and the Volar packages under it declare TypeScript 5 and 6 only. Drop allowedVersions once they accept 7.",
       "matchPackageNames": ["typescript"],
       "groupName": "TypeScript",
-      "labels": ["dependencies", "typescript"]
+      "labels": ["dependencies", "typescript"],
+      "allowedVersions": "<7.0.0"
     },
     {
       "matchPackageNames": ["@biomejs/biome"],
@@ -55,6 +57,11 @@
       "matchPackageNames": ["@changesets/cli"],
       "groupName": "Changesets",
       "labels": ["dependencies", "changesets"]
+    },
+    {
+      "description": "Held below 2: it is a runtime dependency of astro-reactflow, and v2 takes toPng and toSvg from about 16 kB to about 417 kB minified in every consumer bundle, changes export behaviour, and was releasing many times a day in December 2026. Review before lifting the cap; the tests mock this package, so check a real export in a browser.",
+      "matchPackageNames": ["html-to-image"],
+      "allowedVersions": "<2.0.0"
     },
     {
       "description": "Moved daily by the Update Plausible tracker workflow, which also writes the changeset.",

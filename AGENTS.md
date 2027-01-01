@@ -34,14 +34,14 @@ biome.json               # Linter & formatter config
 
 | Tool          | Version    | Purpose                                            |
 | ------------- | ---------- | -------------------------------------------------- |
-| Node.js       | >=22       | Consumer support (22, 24, 25)                      |
-| Node.js (dev) | 24         | Local development (pinned in `.node-version`)      |
-| pnpm          | 11.x       | Package manager (pinned via `packageManager`)      |
+| Node.js       | >=22       | Consumer support (22, 24, 26)                      |
+| Node.js (dev) | 26         | Local development (pinned in `.node-version`)      |
+| pnpm          | 12.x       | Package manager (pinned via `packageManager`)      |
 | TypeScript    | 6.x        | Type checking & declaration emit                   |
 | Astro         | 5, 6, or 7 | Peer dependency for integrations (dev-pinned to 7) |
 | tsdown        | 0.23.x     | Build (ESM bundles + .d.ts, Rolldown)              |
 | Vite          | 8.x        | Dev server & test infrastructure                   |
-| Vitest        | 4.x        | Test runner (happy-dom environment)                |
+| Vitest        | 5.x        | Test runner (happy-dom environment)                |
 | Biome         | 2.x        | Linting & formatting (no eslint/prettier)          |
 | Changesets    | 3.x        | Versioning & npm publishing                        |
 
@@ -218,9 +218,9 @@ pnpm changeset:publish   # build + publish to npm
 ### Node & Engine Policy
 
 - Published packages declare `engines.node: ">=22"` for consumer compatibility
-  (Node 22, 24, 25).
+  (Node 22, 24, 26).
 - Root workspace declares `engines.node: ">=24"` (dev only).
-- `.node-version` pins Node 24 for local tooling (nvm, fnm, mise).
+- `.node-version` pins Node 26 for local tooling (nvm, fnm, mise).
 
 ## Changesets (Mandatory)
 
@@ -271,12 +271,12 @@ Pull requests are **squash merged only**: each PR becomes one commit on `main`, 
 GitHub Actions (`.github/workflows/`):
 
 - **ci.yml** — runs on push/PR to `main`:
-  - `lint` job: Biome check + TypeScript typecheck (Node 24)
-  - `test` job: Vitest run + coverage upload to Codecov (Node 24)
-  - `build` job: Build all packages, verify `dist/` directories exist (Node 24)
+  - `lint` job: Biome check + TypeScript typecheck (Node 26)
+  - `test` job: Vitest run + coverage upload to Codecov (Node 26)
+  - `build` job: Build all packages, verify `dist/` directories exist (Node 26)
 - **release.yml** — runs on push to `main`:
   - Changesets action: creates release PRs, or publishes to npm and then pushes a git tag and creates a GitHub
-    release for each published package (Node 24). The action major must match the Changesets CLI major (action v2
+    release for each published package (Node 26). The action major must match the Changesets CLI major (action v2
     for CLI 3.x), or it publishes without tags and releases.
 - **update-umami-tracker.yml** — daily: compares `packages/astro-umami/vendor/umami.js` with the Umami Cloud script
   and, when it changed, opens a PR with the new copy and a patch changeset.
@@ -288,7 +288,7 @@ GitHub Actions (`.github/workflows/`):
   `.github/actions/tracker-update-pr` to write the changeset and open or refresh the PR, as a draft when a check fails
   (PRs opened with `GITHUB_TOKEN` get no CI run). When upstream matches `main` again, the publisher closes the PR.
 
-All CI jobs use `pnpm/action-setup@v6` (reads the pnpm version from `packageManager`) + `actions/setup-node@v6` with
+All CI jobs use `pnpm/action-setup@v6` (reads the pnpm version from `packageManager`) + `actions/setup-node@v7` with
 `pnpm install --frozen-lockfile`.
 
 ## Repository Metadata
@@ -310,4 +310,4 @@ All CI jobs use `pnpm/action-setup@v6` (reads the pnpm version from `packageMana
 - Do **not** add dependencies without necessity — these are lightweight packages.
 - Do **not** bypass Biome rules or skip CI checks.
 - Do **not** combine unrelated changes in one PR, or merge with a merge commit or rebase (squash only).
-- Do **not** use or require a pnpm major other than the one pinned in `packageManager` (currently 11). Upgrade by changing that field.
+- Do **not** use or require a pnpm major other than the one pinned in `packageManager` (currently 12). Upgrade by changing that field.
