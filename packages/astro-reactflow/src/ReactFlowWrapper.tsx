@@ -330,7 +330,7 @@ function ReactFlowWrapperInner({
 
   const resolvedColorMode = useResolvedColorMode(colorMode);
   const miniMapDimensions = useMiniMapDimensions(miniMapSize, paneRef);
-  const { fitView: fitViewFn, getNodes, getNodesBounds, getViewport, setViewport } = useReactFlow();
+  const { fitView: fitViewFn, getInternalNode, getNodes, getNodesBounds, getViewport, setViewport } = useReactFlow();
 
   // Unique id so multiple diagrams on one page don't share a <Background> pattern.
   const diagramId = useId();
@@ -354,8 +354,9 @@ function ReactFlowWrapperInner({
           type: node.type || "default",
           position: node.position,
           data: { label: node.label },
-          // Provide measured dimensions so the minimap can render before layout.
-          measured: { width: 150, height: 40 },
+          // Keep the size React Flow measured when the props change: it does not measure
+          // a node again unless it resizes. The default lets the minimap render before layout.
+          measured: getInternalNode(node.id)?.measured ?? { width: 150, height: 40 },
         };
         // Only attach optional keys when present (exactOptionalPropertyTypes).
         if (node.style) rfNode.style = node.style;
@@ -364,7 +365,7 @@ function ReactFlowWrapperInner({
         if (node.extent) rfNode.extent = node.extent;
         return rfNode;
       }),
-    [nodeDefs],
+    [nodeDefs, getInternalNode],
   );
 
   const initialEdges: Edge[] = useMemo(
@@ -398,7 +399,9 @@ function ReactFlowWrapperInner({
   const [nodes, _setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  // Use the freshly-derived edges for static diagrams so prop changes show up.
+  // Static diagrams render straight from the props, so prop changes show up.
+  // Interactive ones own their state: re-syncing would undo what the visitor moved.
+  const nodesToRender = interactive ? nodes : initialNodes;
   const edgesToRender = interactive ? edges : initialEdges;
 
   const onConnect: OnConnect = useCallback(
@@ -520,7 +523,7 @@ function ReactFlowWrapperInner({
       {title && !isFocusMode && <div className="reactflow-title">{title}</div>}
       <div className="reactflow-pane" ref={paneRef}>
         <ReactFlow
-          nodes={nodes}
+          nodes={nodesToRender}
           edges={edgesToRender}
           {...interactionProps}
           fitView={fitView}
