@@ -14,6 +14,7 @@ import type {
   ThemeChangeDetail,
   ThemeConfig,
   ThemeContrastSetting,
+  ThemeControllerLabels,
   ThemeFamily,
   ThemePreset,
   ThemeSchemeSetting,
@@ -41,6 +42,31 @@ function effectiveLabelPosition(labelPos: string, direction: string): string {
 /** Return `value` when it is one of `allowed`, else `fallback`. */
 function oneOf<T extends string>(value: string | null | undefined, allowed: readonly T[], fallback: T): T {
   return value != null && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+const DEFAULT_LABELS = {
+  trigger: "Toggle theme menu",
+  menu: "Theme selection",
+  family: "Theme",
+  scheme: "Scheme",
+  contrast: "Contrast",
+  variation: "Color vision",
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+  normal: "Normal",
+  more: "High contrast",
+};
+
+/** The `labels` attribute: a JSON object of strings. Anything else is ignored. */
+function parseLabels(json: string | null): ThemeControllerLabels {
+  try {
+    const parsed: unknown = JSON.parse(json ?? "{}");
+    const entries = Object.entries(parsed ?? {}).filter(([, text]) => typeof text === "string" && text);
+    return Object.fromEntries(entries);
+  } catch {
+    return {};
+  }
 }
 
 /** The literal axis state reflected onto `<html>` and persisted for FOUC replay. */
@@ -82,6 +108,7 @@ interface ThemeAttrState {
  *   `show-labels` is enabled. 'auto' = 'below' in horizontal expand, 'right'
  *   in vertical expand.
  * @attr {string} themes - JSON string of ThemeConfig[]
+ * @attr {string} labels - JSON string of ThemeControllerLabels, to translate the menu
  * @attr {string} family - Restrict to a single family by id (variant-only UI)
  * @attr {string} apply-mode - 'inline' | 'attribute' | 'both' (default: 'inline').
  *   How the active theme is reflected on <html>: inline CSS custom properties,
@@ -133,6 +160,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       "show-labels",
       "label-position",
       "themes",
+      "labels",
       "family",
       "apply-mode",
       "attribute-name",
@@ -902,7 +930,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   }
 
   /** Build a labelled section wrapping a row of option buttons. */
-  private panelSection(label: string, optionsHtml: string, extraClass = ""): string {
+  private panelSection(rawLabel: string, optionsHtml: string, extraClass = ""): string {
+    const label = escapeHtml(rawLabel);
     return `<div class="panel-section ${extraClass}" role="group" aria-label="${label}">
         <div class="section-label" aria-hidden="true">${label}</div>
         <div class="section-options">${optionsHtml}</div>
@@ -916,6 +945,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   // ── Render ──
 
   private render(): void {
+    const text = { ...DEFAULT_LABELS, ...parseLabels(this.getAttribute("labels")) };
+
     // Fixed trigger glyphs keyed on the active scheme (or system).
     const triggerGlyphs: Array<[string, string]> = [
       ["system", this.systemIconSvg()],
@@ -941,46 +972,47 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
             </button>`;
         })
         .join("");
-      sections.push(this.panelSection("Theme", familyButtons, "family-section"));
+      sections.push(this.panelSection(text.family, familyButtons, "family-section"));
     }
 
     // Scheme (always)
     const schemeButtons = [
-      this.optionButton("data-scheme-option", "system", "System", this.systemIconSvg()),
-      this.optionButton("data-scheme-option", "light", "Light", this.schemeIconSvg("light")),
-      this.optionButton("data-scheme-option", "dark", "Dark", this.schemeIconSvg("dark")),
+      this.optionButton("data-scheme-option", "system", text.system, this.systemIconSvg()),
+      this.optionButton("data-scheme-option", "light", text.light, this.schemeIconSvg("light")),
+      this.optionButton("data-scheme-option", "dark", text.dark, this.schemeIconSvg("dark")),
     ].join("");
-    sections.push(this.panelSection("Scheme", schemeButtons));
+    sections.push(this.panelSection(text.scheme, schemeButtons));
 
     // Contrast (gated)
     if (this.showContrastControl) {
       const contrastButtons = [
-        this.optionButton("data-contrast-option", "system", "System", this.contrastIconSvg("system")),
-        this.optionButton("data-contrast-option", "normal", "Normal", this.contrastIconSvg("normal")),
-        this.optionButton("data-contrast-option", "more", "High contrast", this.contrastIconSvg("more")),
+        this.optionButton("data-contrast-option", "system", text.system, this.contrastIconSvg("system")),
+        this.optionButton("data-contrast-option", "normal", text.normal, this.contrastIconSvg("normal")),
+        this.optionButton("data-contrast-option", "more", text.more, this.contrastIconSvg("more")),
       ].join("");
-      sections.push(this.panelSection("Contrast", contrastButtons));
+      sections.push(this.panelSection(text.contrast, contrastButtons));
     }
 
     // Color-vision (gated)
     if (this.showVariationControl) {
+      const labelFor = (id: string): string => (text as ThemeControllerLabels)[id] ?? this.titleCase(id);
       const variationButtons = [
-        this.optionButton("data-variation-option", "normal", "Normal", this.variationIconSvg("normal")),
+        this.optionButton("data-variation-option", "normal", text.normal, this.variationIconSvg("normal")),
         ...this.variations.map((v) =>
-          this.optionButton("data-variation-option", v, this.titleCase(v), this.variationIconSvg(v)),
+          this.optionButton("data-variation-option", v, labelFor(v), this.variationIconSvg(v)),
         ),
       ].join("");
-      sections.push(this.panelSection("Color vision", variationButtons));
+      sections.push(this.panelSection(text.variation, variationButtons));
     }
 
     const panelContent = sections.join('<div class="panel-divider" role="separator"></div>');
 
     this.innerHTML = `
       <div class="theme-controller-inner">
-        <button type="button" class="theme-trigger" aria-label="Toggle theme menu" aria-haspopup="menu" aria-expanded="false" data-theme-trigger>
+        <button type="button" class="theme-trigger" aria-label="${escapeHtml(text.trigger)}" aria-haspopup="menu" aria-expanded="false" data-theme-trigger>
           ${triggerIcons}
         </button>
-        <div class="theme-panel" role="menu" aria-label="Theme selection">
+        <div class="theme-panel" role="menu" aria-label="${escapeHtml(text.menu)}">
           ${panelContent}
         </div>
       </div>

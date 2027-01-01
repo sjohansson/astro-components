@@ -42,6 +42,7 @@ export type {
   ThemeConfig,
   ThemeContrast,
   ThemeContrastSetting,
+  ThemeControllerLabels,
   ThemeControllerProps,
   ThemeFamily,
   ThemeIcon,
