@@ -5,6 +5,9 @@ import ReactFlowWrapper, { type DiagramEdge, type DiagramNode } from "../src/Rea
 
 // Mock @xyflow/react to avoid full canvas rendering in happy-dom. Each mocked
 // element surfaces the props it received so we can assert on them.
+/** Nodes React Flow has measured. */
+const internalNodes = new Map<string, { measured: { width: number; height: number } }>();
+
 vi.mock("@xyflow/react", async () => {
   const actual = await vi.importActual("@xyflow/react");
   return {
@@ -32,6 +35,7 @@ vi.mock("@xyflow/react", async () => {
       fitView: vi.fn(),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
       setViewport: vi.fn(),
+      getInternalNode: (id: string) => internalNodes.get(id),
     }),
     // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
     useNodesState: (initialNodes: any) => [initialNodes, vi.fn(), vi.fn()],
@@ -155,6 +159,22 @@ describe("ReactFlowWrapper", () => {
       await waitFor(() => expect(document.body.style.overflow).toBe(""));
     });
 
+    it("leaves another component's scroll lock alone when it unmounts", () => {
+      document.body.style.overflow = "clip";
+      const { unmount } = render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      unmount();
+      expect(document.body.style.overflow).toBe("clip");
+    });
+
+    it("restores the page's own overflow after focus mode", async () => {
+      document.body.style.overflow = "scroll";
+      render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
+      await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
+      fireEvent.click(screen.getByRole("button", { name: /Exit focus mode/i }));
+      await waitFor(() => expect(document.body.style.overflow).toBe("scroll"));
+    });
+
     it("exits focus mode when Escape is pressed", async () => {
       render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
       fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
@@ -179,6 +199,27 @@ describe("ReactFlowWrapper", () => {
       document.body.style.overflow = "hidden";
       unmount();
       expect(document.body.style.overflow).toBe("");
+    });
+  });
+
+  describe("prop updates", () => {
+    const renamed = nodes.map((node) => ({ ...node, label: `${node.label} v2` }));
+
+    it("shows changed nodes on a static diagram", () => {
+      const { rerender } = render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      rerender(<ReactFlowWrapper nodes={renamed} edges={edges} />);
+      // biome-ignore lint/suspicious/noExplicitAny: parsed JSON from the mock
+      expect(flowProps().nodes.map((node: any) => node.data.label)).toEqual(renamed.map((node) => node.label));
+    });
+
+    it("keeps the measured size of a node that is already on the canvas", () => {
+      const id = nodes[0]?.id as string;
+      const { rerender } = render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      expect(flowProps().nodes[0].measured).toEqual({ width: 150, height: 40 });
+      internalNodes.set(id, { measured: { width: 900, height: 600 } });
+      rerender(<ReactFlowWrapper nodes={renamed} edges={edges} />);
+      expect(flowProps().nodes[0].measured).toEqual({ width: 900, height: 600 });
+      internalNodes.clear();
     });
   });
 

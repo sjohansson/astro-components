@@ -24,12 +24,11 @@ export default defineConfig({
 });
 ```
 
-That's it — no need to manually add `react()` to your integrations. The React renderer is auto-registered, and the diagram stylesheets are injected for you.
+That's it — no need to manually add `react()` to your integrations. The React renderer is auto-registered.
 
-> [!IMPORTANT]
-> Registering the integration is what gets the CSS onto the page. `<ReactFlowWrapper>` is rendered with `client:only="react"`, so Astro never imports it on the server — and Astro collects each page's CSS from the _server_ module graph. The stylesheet the component imports therefore never reaches the build on its own. Without the integration (or the manual import below), the diagram pane collapses to `0px` and the canvas renders empty.
-
-If you'd rather keep the CSS off pages that have no diagrams, set `injectStyles: false` and import it yourself in the relevant page or layout:
+The component brings its own stylesheets (React Flow's and the wrapper's, about 25 kB), and Astro links them only on the
+pages that render a diagram. Before version 0.7 the integration put them on every page. If a diagram ever shows up
+unstyled, with an empty canvas, set `injectStyles: true` to get that behavior back, or import them on the page yourself:
 
 ```astro
 ---
@@ -69,11 +68,11 @@ import { ReactFlowWrapper } from '@sjohansson/astro-reactflow';
 
 ### Integration options
 
-| Option              | Type      | Default | Description                                                                                                    |
-| ------------------- | --------- | ------- | -------------------------------------------------------------------------------------------------------------- |
-| `configureSsr`      | `boolean` | `true`  | Add `@xyflow/react` to Vite's `ssr.noExternal` so React Flow bundles correctly during SSR builds.              |
-| `autoRegisterReact` | `boolean` | `true`  | Auto-add `@astrojs/react` if it isn't in the consumer's `integrations` array.                                  |
-| `injectStyles`      | `boolean` | `true`  | Inject the React Flow and wrapper stylesheets into every page. Required for `client:only` islands — see above. |
+| Option              | Type      | Default | Description                                                                                         |
+| ------------------- | --------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `configureSsr`      | `boolean` | `true`  | Add `@xyflow/react` to Vite's `ssr.noExternal` so React Flow bundles correctly during SSR builds.   |
+| `autoRegisterReact` | `boolean` | `true`  | Auto-add `@astrojs/react` if it isn't in the consumer's `integrations` array.                       |
+| `injectStyles`      | `boolean` | `false` | Put the React Flow and wrapper stylesheets on every page. Not needed in a normal setup — see above. |
 
 If `autoRegisterReact` is disabled and `@astrojs/react` is not present, the integration throws a clear error at config-load time instead of failing later with `NoMatchingRenderer`.
 
@@ -99,8 +98,12 @@ If `autoRegisterReact` is disabled and `@astrojs/react` is not present, the inte
 | `colorMode`          | `"auto" \| "light" \| "dark"`         | `"auto"`         | `"auto"` follows the host page's theme; pass `"light"`/`"dark"` to pin it. |
 | `className`          | `string`                              | —                | Extra classes on the outer wrapper.                                        |
 | `style`              | `CSSProperties`                       | —                | Extra inline styles on the outer wrapper.                                  |
-| `enableExport`       | `boolean`                             | `false`          | Show PNG / SVG export buttons.                                             |
+| `enableExport`       | `boolean`                             | `false`          | Show PNG / SVG export buttons (see [Export](#export)).                     |
 | `hideAttribution`    | `boolean`                             | `false`          | Hide the React Flow attribution link (see [Attribution](#attribution)).    |
+
+When you render `ReactFlowWrapper` from your own React component, a static diagram follows changes to `nodes` and `edges`.
+An `interactive` diagram uses them as its starting point and then keeps what the visitor moved or connected; change its
+React `key` to start over.
 
 #### `DiagramNode`
 
@@ -157,7 +160,7 @@ Pass `miniMapSize` to resize the minimap. Omitting it keeps React Flow's default
 
 `colorMode="auto"` (the default) resolves light/dark from the host page and re-evaluates when the theme changes. It checks `<html>` for any of: a `dark` or `scheme-dark` class, `data-theme-scheme="dark"`, or a `data-theme` value containing `"dark"` — falling back to the OS `prefers-color-scheme`. This works out of the box with [`@sjohansson/astro-theme-toggle`](https://www.npmjs.com/package/@sjohansson/astro-theme-toggle), Tailwind's `.dark`, and most attribute-based theme systems. Pass `colorMode="light"` or `colorMode="dark"` to pin it.
 
-The component ships self-contained light/dark styles via overridable CSS custom properties on `.reactflow-wrapper` (delivered by the integration, or via the `@sjohansson/astro-reactflow/styles.css` export). Override them to match your site:
+The component ships self-contained light/dark styles via overridable CSS custom properties on `.reactflow-wrapper` (imported by the component, and available as the `@sjohansson/astro-reactflow/styles.css` export). Override them to match your site:
 
 | Variable                  | Purpose                                    |
 | ------------------------- | ------------------------------------------ |
@@ -197,6 +200,13 @@ use `--arf-output-accent`, and all other nodes use `--arf-border`. Once you set 
 ```
 
 The resolved mode is also reflected as `data-color-mode="light" | "dark"` on `.reactflow-wrapper`, so you can target it from your own CSS.
+
+## Export
+
+With `enableExport`, two buttons download the diagram as PNG or SVG. The image always shows the whole diagram at 100% zoom,
+also when the visitor has zoomed or panned, and leaves out the controls, minimap and buttons. The background is the
+computed background color of the wrapper (`--arf-surface` by default). The file is named after `title`, or `diagram` without
+one. The export code is downloaded on the first click.
 
 ## Attribution
 

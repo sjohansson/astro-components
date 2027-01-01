@@ -18,11 +18,23 @@
  */
 import { DEFAULT_LABELS, voteButtonsHTML } from "./markup";
 import { SSRSafeHTMLElement } from "./ssr-base";
+import { VOTE_BUTTONS_STYLES } from "./styles";
 import { getVoteConfig } from "./transport";
 import { encodeVote, isValidItem, opsForChange, type VoteOp, type VoteState } from "./wire";
 
 const STYLE_ID = "vote-buttons-styles";
 const STORAGE_PREFIX = "votes:";
+
+export interface RegisterVoteButtonsOptions {
+  /**
+   * Inject the default styles with a <style> tag when the first buttons connect. Turn it off when the styles are
+   * bundled at build time (the Astro integration does this) or when you bring your own.
+   * @default true
+   */
+  injectStyles?: boolean;
+}
+
+let injectStyles = true;
 
 /** What the browser remembers per item. */
 interface StoredVote {
@@ -217,79 +229,19 @@ export class VoteButtonsElement extends SSRSafeHTMLElement {
     if (status) status.textContent = `${label} ${this.vote.v === side ? "on" : "off"}, ${this.counts[side]}`;
   }
 
-  static readonly styles = `
-    :where(vote-buttons) {
-      --votes-gap: 0.5rem;
-      --votes-fg: currentColor;
-      --votes-bg: transparent;
-      --votes-border: currentColor;
-      --votes-accent: currentColor;
-      --votes-accent-fg: Canvas;
-      --votes-radius: 999px;
-      --votes-focus: currentColor;
-      display: inline-block;
-    }
-
-    :where(vote-buttons .vote-buttons) {
-      display: inline-flex;
-      gap: var(--votes-gap);
-      align-items: center;
-    }
-
-    :where(vote-buttons .vote-buttons__button) {
-      display: inline-flex;
-      gap: 0.375rem;
-      align-items: center;
-      min-height: 2.25rem;
-      padding: 0.25rem 0.75rem;
-      font: inherit;
-      color: var(--votes-fg);
-      background: var(--votes-bg);
-      border: 1px solid var(--votes-border);
-      border-radius: var(--votes-radius);
-      cursor: pointer;
-    }
-
-    :where(vote-buttons .vote-buttons__button[aria-pressed="true"]) {
-      color: var(--votes-accent-fg);
-      background: var(--votes-accent);
-      border-color: var(--votes-accent);
-    }
-
-    :where(vote-buttons .vote-buttons__button:focus-visible) {
-      outline: 2px solid var(--votes-focus);
-      outline-offset: 2px;
-    }
-
-    :where(vote-buttons .vote-buttons__button:disabled) {
-      cursor: not-allowed;
-      opacity: 0.5;
-    }
-
-    :where(vote-buttons .vote-buttons__count) {
-      font-variant-numeric: tabular-nums;
-    }
-
-    :where(vote-buttons .vote-buttons__label, vote-buttons .vote-buttons__status) {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  `;
+  static readonly styles = VOTE_BUTTONS_STYLES;
 }
 
 function ensureStyles(): void {
-  if (document.getElementById(STYLE_ID)) return;
+  if (!injectStyles || document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
   style.id = STYLE_ID;
   style.textContent = VoteButtonsElement.styles;
   document.head.appendChild(style);
 }
 
-export function registerVoteButtons(): void {
+export function registerVoteButtons(options: RegisterVoteButtonsOptions = {}): void {
+  injectStyles = options.injectStyles ?? true;
   if (!customElements.get("vote-buttons")) {
     customElements.define("vote-buttons", VoteButtonsElement);
   }

@@ -17,7 +17,6 @@ import {
   useReactFlow,
   type Viewport,
 } from "@xyflow/react";
-import { toPng, toSvg } from "html-to-image";
 import {
   type CSSProperties,
   type RefObject,
@@ -29,6 +28,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type ExportFormat, exportDiagram, exportFileName } from "./export-image";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
 
@@ -330,7 +330,7 @@ function ReactFlowWrapperInner({
 
   const resolvedColorMode = useResolvedColorMode(colorMode);
   const miniMapDimensions = useMiniMapDimensions(miniMapSize, paneRef);
-  const { fitView: fitViewFn, getViewport, setViewport } = useReactFlow();
+  const { fitView: fitViewFn, getInternalNode, getNodes, getNodesBounds, getViewport, setViewport } = useReactFlow();
 
   // Unique id so multiple diagrams on one page don't share a <Background> pattern.
   const diagramId = useId();
@@ -354,8 +354,9 @@ function ReactFlowWrapperInner({
           type: node.type || "default",
           position: node.position,
           data: { label: node.label },
-          // Provide measured dimensions so the minimap can render before layout.
-          measured: { width: 150, height: 40 },
+          // Keep the size React Flow measured when the props change: it does not measure
+          // a node again unless it resizes. The default lets the minimap render before layout.
+          measured: getInternalNode(node.id)?.measured ?? { width: 150, height: 40 },
         };
         // Only attach optional keys when present (exactOptionalPropertyTypes).
         if (node.style) rfNode.style = node.style;
@@ -364,7 +365,7 @@ function ReactFlowWrapperInner({
         if (node.extent) rfNode.extent = node.extent;
         return rfNode;
       }),
-    [nodeDefs],
+    [nodeDefs, getInternalNode],
   );
 
   const initialEdges: Edge[] = useMemo(
@@ -398,7 +399,9 @@ function ReactFlowWrapperInner({
   const [nodes, _setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  // Use the freshly-derived edges for static diagrams so prop changes show up.
+  // Static diagrams render straight from the props, so prop changes show up.
+  // Interactive ones own their state: re-syncing would undo what the visitor moved.
+  const nodesToRender = interactive ? nodes : initialNodes;
   const edgesToRender = interactive ? edges : initialEdges;
 
   const onConnect: OnConnect = useCallback(
@@ -410,34 +413,43 @@ function ReactFlowWrapperInner({
     [interactive, setEdges],
   );
 
+  // Pending focus-mode step. Cleared on unmount and when the mode is toggled again.
+  const focusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(focusTimer.current), []);
+
   const toggleFocusMode = useCallback(() => {
+    clearTimeout(focusTimer.current);
     if (!isFocusMode) {
       setSavedViewport(getViewport());
-      document.body.style.overflow = "hidden";
       setIsFocusMode(true);
       // Fit once the container has settled into fixed positioning (250ms anim).
-      setTimeout(() => {
+      focusTimer.current = setTimeout(() => {
         // A `%` string, not a bare number: React Flow 13 reads unitless padding
         // as px, 12 as a zoom ratio. 6.5% per side matches 12's old `0.15`.
         fitViewFn({ padding: "6.5%", duration: 400 });
       }, 100);
     } else {
-      document.body.style.overflow = "";
       if (savedViewport) {
         setViewport(savedViewport, { duration: 300 });
       }
-      setTimeout(() => {
+      focusTimer.current = setTimeout(() => {
         setIsFocusMode(false);
       }, 50);
     }
   }, [isFocusMode, getViewport, setViewport, fitViewFn, savedViewport]);
 
-  // Restore body scroll if we unmount while in focus mode.
+  // Lock page scroll only while in focus mode, and put back the value the page
+  // had: another component, such as an open dialog, may hold its own lock.
   useEffect(() => {
+    if (!isFocusMode) {
+      return;
+    }
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previous;
     };
-  }, []);
+  }, [isFocusMode]);
 
   // Esc exits focus mode.
   useEffect(() => {
@@ -472,28 +484,28 @@ function ReactFlowWrapperInner({
   }, []);
 
   const downloadImage = useCallback(
-    (format: "png" | "svg") => {
-      if (!paneRef.current) {
+    async (format: ExportFormat) => {
+      const pane = paneRef.current;
+      if (!pane) {
         return;
       }
-      const exportFunction = format === "png" ? toPng : toSvg;
-      exportFunction(paneRef.current, {
-        backgroundColor: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
-        width: paneRef.current.offsetWidth,
-        height: paneRef.current.offsetHeight,
-      })
-        .then((dataUrl) => {
-          const link = document.createElement("a");
-          link.download = `diagram.${format}`;
-          link.href = dataUrl;
-          link.click();
-          link.remove();
-        })
-        .catch((error) => {
-          console.error("Error exporting diagram:", error);
+      try {
+        const dataUrl = await exportDiagram({
+          pane,
+          bounds: getNodesBounds(getNodes()),
+          format,
+          fallbackBackground: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
         });
+        const link = document.createElement("a");
+        link.download = exportFileName(title, format);
+        link.href = dataUrl;
+        link.click();
+        link.remove();
+      } catch (error) {
+        console.error("Error exporting diagram:", error);
+      }
     },
-    [resolvedColorMode],
+    [resolvedColorMode, title, getNodes, getNodesBounds],
   );
 
   const focusButtonLabel = isFocusMode ? "Exit focus mode (Esc)" : "Enter focus mode";
@@ -520,7 +532,7 @@ function ReactFlowWrapperInner({
       {title && !isFocusMode && <div className="reactflow-title">{title}</div>}
       <div className="reactflow-pane" ref={paneRef}>
         <ReactFlow
-          nodes={nodes}
+          nodes={nodesToRender}
           edges={edgesToRender}
           {...interactionProps}
           fitView={fitView}

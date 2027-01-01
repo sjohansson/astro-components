@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ThemeConfig, ThemeFamily } from "../src/types";
 
 describe("Core exports", () => {
   it("should export Web Component classes", async () => {
@@ -106,7 +107,7 @@ describe("Default themes", () => {
 
   it("should generate valid CSS from theme config", async () => {
     const { defaultThemes, generateThemeCSS } = await import("../src/theme-config");
-    const css = generateThemeCSS(defaultThemes[0]);
+    const css = generateThemeCSS(defaultThemes[0] as ThemeConfig);
     expect(css).toContain("--theme-bg-primary");
     expect(css).toContain("--theme-fg-primary");
     expect(css).toContain("--theme-interactive-default");
@@ -116,14 +117,14 @@ describe("Default themes", () => {
 describe("Attribute theming helpers", () => {
   it("generateThemeCSS without a selector returns bare declarations (regression)", async () => {
     const { defaultThemes, generateThemeCSS } = await import("../src/theme-config");
-    const css = generateThemeCSS(defaultThemes[0]);
+    const css = generateThemeCSS(defaultThemes[0] as ThemeConfig);
     expect(css).not.toContain("{");
     expect(css.trim().startsWith("--theme-bg-primary")).toBe(true);
   });
 
   it("generateThemeCSS with a selector wraps the declarations in a rule", async () => {
     const { defaultThemes, generateThemeCSS } = await import("../src/theme-config");
-    const css = generateThemeCSS(defaultThemes[0], '[data-theme="light"]');
+    const css = generateThemeCSS(defaultThemes[0] as ThemeConfig, '[data-theme="light"]');
     expect(css.startsWith('[data-theme="light"] {')).toBe(true);
     expect(css).toContain("--theme-bg-primary");
     expect(css.trimEnd().endsWith("}")).toBe(true);
@@ -240,7 +241,7 @@ describe("Family helpers", () => {
     const { groupByFamily, resolveTheme } = await import("../src/theme-config");
     const { kawaiiThemes } = await import("../src/themes/kawaii");
     const families = groupByFamily(kawaiiThemes);
-    const kawaii = families[0];
+    const kawaii = families[0] as ThemeFamily;
 
     expect(resolveTheme(kawaii, "light", "normal", "normal").id).toBe("kawaii-light");
     expect(resolveTheme(kawaii, "dark", "more", "normal").id).toBe("kawaii-hc-dark");

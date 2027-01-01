@@ -1,4 +1,5 @@
 import type { AstroIntegration } from "astro";
+import { VOTE_BUTTONS_STYLES } from "./styles";
 import type { BuiltInTransport } from "./transport";
 import { DEFAULT_EVENT_NAME } from "./wire";
 
@@ -15,22 +16,31 @@ export interface VotesOptions {
    * @default "vote"
    */
   eventName?: string;
+
+  /**
+   * Bundle the default styles into every page at build time. Set to false to bring your own styles instead.
+   * @default true
+   */
+  styles?: boolean;
 }
 
-/** The client script injected on every page. Exported for tests. */
+export const STYLES_ID = "virtual:astro-votes.css";
+const RESOLVED_STYLES_ID = `\0${STYLES_ID}`;
+
+/** The client script injected on every page. The styles are bundled or left out, never injected at runtime. */
 export function clientScript(options: VotesOptions = {}): string {
   const transport = options.transport ?? "umami";
   const eventName = options.eventName ?? DEFAULT_EVENT_NAME;
   return [
     'import { configureVotes, registerVoteButtons } from "@sjohansson/astro-votes";',
     `configureVotes({ transport: ${JSON.stringify(transport)}, eventName: ${JSON.stringify(eventName)} });`,
-    "registerVoteButtons();",
+    "registerVoteButtons({ injectStyles: false });",
   ].join("\n");
 }
 
 /**
- * Astro integration for `<vote-buttons>`. Registers the element on every page
- * and sets the transport, so pages need no script of their own.
+ * Astro integration for `<vote-buttons>`. Registers the element on every page,
+ * bundles its styles and sets the transport, so pages need no script of their own.
  *
  * @example
  * ```js
@@ -44,6 +54,7 @@ export function clientScript(options: VotesOptions = {}): string {
  */
 export default function votesIntegration(options: VotesOptions = {}): AstroIntegration {
   const transport = options.transport ?? "umami";
+  const styles = options.styles ?? true;
   if (transport !== "umami" && transport !== "none") {
     throw new Error(`[@sjohansson/astro-votes] Unknown transport "${String(transport)}". Use "umami" or "none".`);
   }
@@ -54,7 +65,21 @@ export default function votesIntegration(options: VotesOptions = {}): AstroInteg
   return {
     name: "@sjohansson/astro-votes",
     hooks: {
-      "astro:config:setup": ({ injectScript, logger }) => {
+      "astro:config:setup": ({ injectScript, updateConfig, logger }) => {
+        if (styles) {
+          updateConfig({
+            vite: {
+              plugins: [
+                {
+                  name: "astro-votes-styles",
+                  resolveId: (id: string) => (id === STYLES_ID ? RESOLVED_STYLES_ID : undefined),
+                  load: (id: string) => (id === RESOLVED_STYLES_ID ? VOTE_BUTTONS_STYLES : undefined),
+                },
+              ],
+            },
+          });
+          injectScript("page-ssr", `import "${STYLES_ID}";`);
+        }
         injectScript("page", clientScript(options));
         logger.debug(`Vote buttons registered with the ${transport} transport`);
       },
