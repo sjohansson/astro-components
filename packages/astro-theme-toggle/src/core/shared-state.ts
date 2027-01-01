@@ -31,6 +31,22 @@ export function writeSchemeSetting(setting: ThemeSchemeSetting): void {
   }
 }
 
+const CHOICE_KEYS = ["theme-scheme", "theme-mode", "theme", "theme-family", "theme-contrast", "theme-variation"];
+
+/**
+ * Call back when another tab stores a theme choice. The browser sends `storage` only to other tabs, and only the
+ * keys of a choice count, so applying it here does not bounce back. Returns a function that stops listening.
+ */
+export function onChoiceInOtherTab(callback: () => void): () => void {
+  const listener = ({ key }: StorageEvent): void => {
+    if (key && CHOICE_KEYS.includes(key)) {
+      callback();
+    }
+  };
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+}
+
 /** Reflect the scheme as a `scheme-light` or `scheme-dark` class on <html>. */
 export function applySchemeClasses(scheme: ThemeScheme): void {
   const { classList } = document.documentElement;
