@@ -158,6 +158,9 @@ pnpm test --run          # single run, no watch
 # Type check (tsc --noEmit: sources, then tests with tsconfig.tests.json)
 pnpm typecheck
 
+# Check what each built package would publish: exports, types, files (build first)
+pnpm check:packages
+
 # Lint & format (biome)
 pnpm lint                # check
 pnpm lint:fix            # auto-fix

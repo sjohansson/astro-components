@@ -201,3 +201,50 @@ describe("<version-note> toggling", () => {
     expect(el.open).toBe(false);
   });
 });
+
+describe("<version-note> Escape", () => {
+  const press = (target: EventTarget, key = "Escape") => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  it("closes from inside the panel and returns focus to the toggle", () => {
+    const toggle = addToggle();
+    const el = mount({ open: "" });
+    closeButton(el).focus();
+
+    const event = press(closeButton(el));
+
+    expect(el.open).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it("closes from the toggle", () => {
+    const toggle = addToggle();
+    const el = mount({ open: "" });
+    press(toggle);
+    expect(el.open).toBe(false);
+  });
+
+  it("ignores Escape elsewhere, other keys, and a key already handled", () => {
+    const other = addToggle("something-else");
+    const el = mount({ open: "" });
+    expect(press(other).defaultPrevented).toBe(false);
+    expect(press(document.body).defaultPrevented).toBe(false);
+    press(closeButton(el), "Enter");
+    closeButton(el).addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+    press(closeButton(el));
+    expect(el.open).toBe(true);
+  });
+
+  it("leaves the key alone while collapsed, and stops listening once removed", () => {
+    const toggle = addToggle();
+    const el = mount();
+    expect(press(toggle).defaultPrevented).toBe(false);
+    el.open = true;
+    el.remove();
+    expect(press(toggle).defaultPrevented).toBe(false);
+  });
+});
