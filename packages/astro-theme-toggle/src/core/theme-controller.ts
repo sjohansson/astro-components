@@ -1,3 +1,4 @@
+import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import { clearThemeColors, defaultThemes, groupByFamily, resolveAxes, resolveTheme } from "../theme-config";
 import type {
   ThemeApplyMode,
@@ -8,7 +9,6 @@ import type {
   ThemePreset,
   ThemeScheme,
 } from "../types";
-import { SSRSafeHTMLElement } from "./ssr-base";
 
 /** The explicit label position, or the default for the panel direction: below when horizontal, right when vertical. */
 function effectiveLabelPosition(labelPos: string, direction: string): string {

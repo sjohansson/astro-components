@@ -17,8 +17,9 @@
  * @attr {string} attribute-companions - 'false' to disable the derived
  *   data-*-scheme companion attribute (default: enabled).
  */
+
+import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import type { ToggleApplyMode } from "../types";
-import { SSRSafeHTMLElement } from "./ssr-base";
 
 export class ThemeToggleElement extends SSRSafeHTMLElement {
   private button: HTMLButtonElement | null = null;

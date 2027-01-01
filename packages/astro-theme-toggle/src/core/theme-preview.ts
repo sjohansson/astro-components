@@ -1,6 +1,6 @@
+import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import { defaultThemes, filterThemesByPreset, groupByFamily } from "../theme-config";
 import type { ThemeConfig, ThemePreset } from "../types";
-import { SSRSafeHTMLElement } from "./ssr-base";
 
 /** "1 variant", "3 variants". */
 function variantCount(count: number): string {
