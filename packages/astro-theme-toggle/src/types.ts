@@ -30,6 +30,27 @@ export interface ThemeChangeDetail {
   family?: string;
 }
 
+/** Text of `<theme-controller>`, for its `labels` attribute. Leave out what should stay in English. */
+export interface ThemeControllerLabels {
+  /** Name of the button. */
+  trigger?: string;
+  /** Name of the menu. */
+  menu?: string;
+  family?: string;
+  scheme?: string;
+  contrast?: string;
+  variation?: string;
+  system?: string;
+  light?: string;
+  dark?: string;
+  /** Normal contrast, and normal color vision. */
+  normal?: string;
+  /** High contrast. */
+  more?: string;
+  /** Color-vision options by id, such as `protanopia`. */
+  [variation: string]: string | undefined;
+}
+
 declare global {
   interface DocumentEventMap {
     "theme-change": CustomEvent<ThemeChangeDetail>;

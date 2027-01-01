@@ -20,7 +20,9 @@
  *   Coerced to start with 'data-'. Used when apply-mode is 'attribute' or 'both'.
  * @attr {string} attribute-companions - 'false' to disable the derived
  *   data-*-scheme companion attribute (default: enabled).
+ * @attr {string} label - Name of the button (default: 'Toggle theme').
  */
+import { escapeHtml } from "../../../../shared/dom/escape-html";
 import { clearThemeColors } from "../theme-config";
 import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting, ToggleApplyMode } from "../types";
 import {
@@ -56,7 +58,7 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   private static readonly foreignCompanions = ["family", "contrast", "variation"] as const;
 
   static get observedAttributes(): string[] {
-    return ["apply-mode", "attribute-name", "attribute-companions"];
+    return ["apply-mode", "attribute-name", "attribute-companions", "label"];
   }
 
   connectedCallback(): void {
@@ -84,8 +86,11 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     this.systemQuery = undefined;
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) {
+  attributeChangedCallback(name: string): void {
+    if (name === "label") {
+      this.button?.setAttribute("aria-label", this.label);
+      this.button?.querySelector(".sr-only")?.replaceChildren(this.label);
+    } else if (this.isConnected) {
       this.applyTheme(this.getTheme());
     }
   }
@@ -104,6 +109,10 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   /** Companions default ON — opt out with `attribute-companions="false"`. */
   private get attributeCompanions(): boolean {
     return this.getAttribute("attribute-companions") !== "false";
+  }
+
+  private get label(): string {
+    return this.getAttribute("label") || "Toggle theme";
   }
 
   private readonly reinit = (): void => {
@@ -248,9 +257,10 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   }
 
   private render(): void {
+    const label = escapeHtml(this.label);
     this.innerHTML = `
-      <button type="button" aria-label="Toggle theme">
-        <span class="sr-only">Toggle theme</span>
+      <button type="button" aria-label="${label}">
+        <span class="sr-only">${label}</span>
         <svg class="sun-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
           <circle cx="10" cy="10" r="4" stroke="currentColor" stroke-width="2"></circle>
           <path d="M10 2V4M10 16V18M18 10H16M4 10H2M15.657 4.343L14.243 5.757M5.757 14.243L4.343 15.657M15.657 15.657L14.243 14.243M5.757 5.757L4.343 4.343" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>

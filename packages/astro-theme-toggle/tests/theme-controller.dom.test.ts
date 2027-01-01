@@ -822,6 +822,21 @@ describe("<theme-controller> section rendering", () => {
     expect(new Set(titles)).toEqual(new Set(["Theme", "Scheme", "Contrast", "Color vision"]));
   });
 
+  it("takes its text from the labels attribute, and keeps English for the rest", () => {
+    const labels = { trigger: "Tema", scheme: "Läge", dark: 'Mörkt "nu"', protanopia: "Röd-svag", light: 3 };
+    const el = mount({ preset: "full", themes: multiFamilyThemes, labels: JSON.stringify(labels) });
+    const names = [...el.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"));
+    expect(names).toEqual(["Theme", "Läge", "Contrast", "Color vision"]);
+    expect(trigger(el).getAttribute("aria-label")).toBe("Tema");
+    expect(q(el, '[data-scheme-option="dark"]').getAttribute("aria-label")).toBe('Mörkt "nu"');
+    expect(q(el, '[data-scheme-option="light"]').getAttribute("aria-label")).toBe("Light");
+    expect(q(el, '[data-variation-option="protanopia"]').getAttribute("aria-label")).toBe("Röd-svag");
+  });
+
+  it.each(["{", "null", "[]", '"x"'])("ignores labels that are not an object: %s", (labels) => {
+    expect(trigger(mount({ labels })).getAttribute("aria-label")).toBe("Toggle theme menu");
+  });
+
   it("separates sections with dividers", () => {
     const el = mount({ preset: "accessible" });
     expect(el.querySelectorAll(".panel-divider").length).toBeGreaterThan(0);

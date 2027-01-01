@@ -218,6 +218,39 @@ the `.dark` class on `<html>`. It supports the same data-attribute opt-in via
 | `apply-mode`           | `class` \| `attribute` \| `both`   | `class`      |
 | `attribute-name`       | string (coerced to `data-…`)       | `data-theme` |
 | `attribute-companions` | `true` \| `false` (sets `-scheme`) | `true`       |
+| `label`                | name of the button                 | Toggle theme |
+
+### Translating the text
+
+`<theme-toggle>` takes `label`, and `<theme-controller>` takes `labels`, a JSON object. Leave out what should stay in
+English:
+
+```astro
+---
+import type { ThemeControllerLabels } from "@sjohansson/astro-theme-toggle";
+
+const labels: ThemeControllerLabels = {
+  trigger: "Tema", // the button
+  menu: "Välj tema", // the menu
+  // the groups
+  family: "Tema",
+  scheme: "Läge",
+  contrast: "Kontrast",
+  variation: "Färgseende",
+  // the options
+  system: "System",
+  light: "Ljust",
+  dark: "Mörkt",
+  normal: "Normal",
+  more: "Hög kontrast",
+  protanopia: "Protanopi", // color-vision options go by their id
+};
+---
+
+<theme-controller labels={JSON.stringify(labels)}></theme-controller>
+```
+
+Theme names come from `label` and `familyLabel` in your theme configurations.
 
 ### Using both, and reacting to changes
 

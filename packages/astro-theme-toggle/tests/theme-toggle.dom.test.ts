@@ -100,12 +100,27 @@ describe("<theme-toggle> registration", () => {
     }).not.toThrow();
   });
 
-  it("observes its apply-mode attributes", () => {
-    expect(ThemeToggleElement.observedAttributes).toEqual(["apply-mode", "attribute-name", "attribute-companions"]);
+  it("observes its apply-mode attributes and label", () => {
+    expect(ThemeToggleElement.observedAttributes).toEqual([
+      "apply-mode",
+      "attribute-name",
+      "attribute-companions",
+      "label",
+    ]);
   });
 });
 
 describe("<theme-toggle> rendering", () => {
+  it("names the button from the label attribute, also when it changes", () => {
+    const el = mount({ label: 'Byt "tema"' });
+    expect(button(el).getAttribute("aria-label")).toBe('Byt "tema"');
+    el.setAttribute("label", "Tema");
+    expect(button(el).getAttribute("aria-label")).toBe("Tema");
+    expect(el.querySelector(".sr-only")?.textContent).toBe("Tema");
+    el.removeAttribute("label");
+    expect(button(el).getAttribute("aria-label")).toBe("Toggle theme");
+  });
+
   it("renders an accessible toggle button with both glyphs", () => {
     const el = mount();
     expect(button(el).getAttribute("aria-label")).toBe("Toggle theme");
