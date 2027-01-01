@@ -11,6 +11,8 @@ import ReactFlowWrapper, { type DiagramEdge, type DiagramNode } from "../src/Rea
 
 const toPng = vi.fn();
 const toSvg = vi.fn();
+// Set by the module factory, which runs the first time html-to-image is imported.
+const exporter = vi.hoisted(() => ({ loaded: false }));
 const setEdges = vi.fn();
 const addEdge = vi.fn();
 const fitView = vi.fn();
@@ -18,10 +20,13 @@ const fitView = vi.fn();
 // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
 let flowHandlers: Record<string, any> = {};
 
-vi.mock("html-to-image", () => ({
-  toPng: (...args: unknown[]) => toPng(...args),
-  toSvg: (...args: unknown[]) => toSvg(...args),
-}));
+vi.mock("html-to-image", () => {
+  exporter.loaded = true;
+  return {
+    toPng: (...args: unknown[]) => toPng(...args),
+    toSvg: (...args: unknown[]) => toSvg(...args),
+  };
+});
 
 vi.mock("@xyflow/react", async () => {
   const actual = await vi.importActual("@xyflow/react");
@@ -308,6 +313,17 @@ describe("minimap sizing edge cases", () => {
 });
 
 describe("image export", () => {
+  // Must stay first: the module is cached once any test in this file exports.
+  it("loads html-to-image on the first export, not with the component", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport />);
+    expect(exporter.loaded).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: /Export as PNG/i }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(exporter.loaded).toBe(true);
+  });
+
   it("exports a PNG with the light background", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport />);

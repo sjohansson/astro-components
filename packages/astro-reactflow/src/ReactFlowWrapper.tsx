@@ -17,7 +17,6 @@ import {
   useReactFlow,
   type Viewport,
 } from "@xyflow/react";
-import { toPng, toSvg } from "html-to-image";
 import {
   type CSSProperties,
   type RefObject,
@@ -472,26 +471,28 @@ function ReactFlowWrapperInner({
   }, []);
 
   const downloadImage = useCallback(
-    (format: "png" | "svg") => {
-      if (!paneRef.current) {
+    async (format: "png" | "svg") => {
+      const pane = paneRef.current;
+      if (!pane) {
         return;
       }
-      const exportFunction = format === "png" ? toPng : toSvg;
-      exportFunction(paneRef.current, {
-        backgroundColor: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
-        width: paneRef.current.offsetWidth,
-        height: paneRef.current.offsetHeight,
-      })
-        .then((dataUrl) => {
-          const link = document.createElement("a");
-          link.download = `diagram.${format}`;
-          link.href = dataUrl;
-          link.click();
-          link.remove();
-        })
-        .catch((error) => {
-          console.error("Error exporting diagram:", error);
+      try {
+        // Loaded on the first export so that pages with a diagram do not pay for it.
+        const { toPng, toSvg } = await import("html-to-image");
+        const exportFunction = format === "png" ? toPng : toSvg;
+        const dataUrl = await exportFunction(pane, {
+          backgroundColor: resolvedColorMode === "dark" ? "#1a1a1a" : "#ffffff",
+          width: pane.offsetWidth,
+          height: pane.offsetHeight,
         });
+        const link = document.createElement("a");
+        link.download = `diagram.${format}`;
+        link.href = dataUrl;
+        link.click();
+        link.remove();
+      } catch (error) {
+        console.error("Error exporting diagram:", error);
+      }
     },
     [resolvedColorMode],
   );
