@@ -48,7 +48,7 @@ import versionNote from "@sjohansson/astro-version-note/integration";
 import reactFlow from "@sjohansson/astro-reactflow/integration";
 
 export default defineConfig({
-  integrations: [react(), themeToggle({ injectScript: true }), versionNote(), reactFlow({ injectStyles: true })],
+  integrations: [react(), themeToggle({ injectScript: true }), versionNote(), reactFlow()],
 });
 ```
 
