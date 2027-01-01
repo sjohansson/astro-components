@@ -20,6 +20,7 @@
 
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import type { ToggleApplyMode } from "../types";
+import { readStored, removeStored, writeStored } from "./storage";
 
 export class ThemeToggleElement extends SSRSafeHTMLElement {
   private button: HTMLButtonElement | null = null;
@@ -27,6 +28,8 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   private moonIcon: SVGElement | null = null;
   /** Last data-attribute base name applied, so we can clean it up if it changes. */
   private lastAttributeName: string | undefined;
+  /** What the visitor picked on this page, for when it cannot be stored. */
+  private choice: string | undefined;
 
   /**
    * Companion dimensions the toggle does NOT own — these belong to
@@ -87,16 +90,14 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   };
 
   private readonly handleClick = (): void => {
-    const current = this.getTheme();
-    this.applyTheme(current === "dark" ? "light" : "dark");
+    this.choice = this.getTheme() === "dark" ? "light" : "dark";
+    this.applyTheme(this.choice);
   };
 
   private getTheme(): string {
-    if (typeof localStorage !== "undefined") {
-      const stored = localStorage.getItem("theme");
-      if (stored) {
-        return stored;
-      }
+    const stored = readStored("theme") ?? this.choice;
+    if (stored) {
+      return stored;
     }
     if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
       return "dark";
@@ -127,9 +128,7 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     this.sunIcon?.classList.toggle("hidden", isDark);
     this.moonIcon?.classList.toggle("hidden", !isDark);
 
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem("theme", theme);
-    }
+    writeStored("theme", theme);
   }
 
   /**
@@ -187,17 +186,14 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
    * before paint. Generic keys, shared with <theme-controller>.
    */
   private storeAttributeState(base: string, theme: string): void {
-    if (typeof localStorage === "undefined") {
-      return;
-    }
-    localStorage.setItem("theme-attr-name", base);
-    localStorage.setItem("theme-resolved-id", theme);
-    localStorage.setItem("theme-resolved-scheme", theme);
-    localStorage.setItem("theme-attr-companions", this.attributeCompanions ? "1" : "0");
+    writeStored("theme-attr-name", base);
+    writeStored("theme-resolved-id", theme);
+    writeStored("theme-resolved-scheme", theme);
+    writeStored("theme-attr-companions", this.attributeCompanions ? "1" : "0");
     // Drop the controller-only replay keys so the FOUC init script doesn't
     // replay stale family/contrast/variation companions on toggle-only pages.
     for (const axis of ThemeToggleElement.foreignCompanions) {
-      localStorage.removeItem(`theme-resolved-${axis}`);
+      removeStored(`theme-resolved-${axis}`);
     }
   }
 

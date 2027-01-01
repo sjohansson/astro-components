@@ -155,6 +155,22 @@ describe("ReactFlowWrapper", () => {
       await waitFor(() => expect(document.body.style.overflow).toBe(""));
     });
 
+    it("leaves another component's scroll lock alone when it unmounts", () => {
+      document.body.style.overflow = "clip";
+      const { unmount } = render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      unmount();
+      expect(document.body.style.overflow).toBe("clip");
+    });
+
+    it("restores the page's own overflow after focus mode", async () => {
+      document.body.style.overflow = "scroll";
+      render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
+      fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
+      await waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
+      fireEvent.click(screen.getByRole("button", { name: /Exit focus mode/i }));
+      await waitFor(() => expect(document.body.style.overflow).toBe("scroll"));
+    });
+
     it("exits focus mode when Escape is pressed", async () => {
       render(<ReactFlowWrapper nodes={nodes} edges={edges} />);
       fireEvent.click(screen.getByRole("button", { name: /Enter focus mode/i }));
