@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Biome's useLiteralKeys wants `dataset.theme`, this option wants `dataset["theme"]`.
+    "noPropertyAccessFromIndexSignature": false
+  },
+  "include": ["packages/*/src/**/*", "packages/*/tests/**/*", "types/**/*.d.ts"]
+}
