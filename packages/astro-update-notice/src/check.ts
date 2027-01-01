@@ -97,13 +97,16 @@ export function startUpdateCheck(options: UpdateCheckOptions): UpdateCheck {
     });
     await pending;
   };
-  const isVisible = (): boolean => document.visibilityState === "visible";
+  /** Nothing to wait for: the result is an event, and failures are left to the next check. */
+  const checkIfVisible = (): void => {
+    if (document.visibilityState === "visible") void check();
+  };
 
-  const timer = interval > 0 ? setInterval(() => isVisible() && check(), interval) : undefined;
+  const timer = interval > 0 ? setInterval(checkIfVisible, interval) : undefined;
   document.addEventListener(
     "visibilitychange",
     () => {
-      if (isVisible() && Date.now() - lastCheck >= MIN_GAP) check();
+      if (Date.now() - lastCheck >= MIN_GAP) checkIfVisible();
     },
     { signal },
   );
