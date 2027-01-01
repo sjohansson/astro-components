@@ -3,8 +3,8 @@
   "version": "0.3.3",
   "description": "Framework-agnostic theme toggle with Web Components, optional Astro wrappers",
   "type": "module",
-  "main": "./dist/core/index.js",
-  "types": "./dist/core/index.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
