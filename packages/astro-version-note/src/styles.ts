@@ -90,5 +90,9 @@ export const VERSION_NOTE_STYLES = `
   :where(version-note .version-note__label, version-note .version-note__value) {
     margin: 0;
   }
+
+  :where(version-note .version-note__link) {
+    color: inherit;
+  }
 }
 `;

@@ -16,6 +16,7 @@ describe("package exports", () => {
     expect(VersionNoteElement.observedAttributes).toEqual([
       "open",
       "version",
+      "version-url",
       "built",
       "locale",
       "time-zone",

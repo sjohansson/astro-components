@@ -41,6 +41,7 @@ export interface VersionNoteToggleDetail {
 /** Attributes that change the rendered markup. */
 const MARKUP_ATTRIBUTES = [
   "version",
+  "version-url",
   "built",
   "locale",
   "time-zone",
@@ -154,6 +155,7 @@ export class VersionNoteElement extends SSRSafeHTMLElement {
     const attr = (name: string): string | undefined => this.getAttribute(name) ?? undefined;
     this.innerHTML = versionNoteHTML({
       version: attr("version") ?? "",
+      versionUrl: attr("version-url"),
       built: attr("built"),
       locale: attr("locale"),
       timeZone: attr("time-zone"),

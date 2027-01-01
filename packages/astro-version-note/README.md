@@ -31,15 +31,13 @@ Render the panel at build time and point a toggle button at it with `aria-contro
 ```astro
 ---
 import { versionNoteHTML } from "@sjohansson/astro-version-note";
-
-const commit = import.meta.env.PUBLIC_COMMIT ?? "dev";
-const built = new Date().toISOString();
+import { getBuildInfo } from "@sjohansson/astro-version-note/build-info";
 ---
 
 <footer>
   <version-note
     id="site-version"
-    set:html={versionNoteHTML({ version: commit, built, locale: "en-AU", timeZone: "Australia/Sydney" })}
+    set:html={versionNoteHTML({ ...getBuildInfo(), locale: "en-AU", timeZone: "Australia/Sydney" })}
   />
   <button type="button" aria-controls="site-version" aria-expanded="false" aria-label="Show version info">v</button>
 </footer>
@@ -47,6 +45,9 @@ const built = new Date().toISOString();
 
 Rendering with `versionNoteHTML` formats the build time once, in the zone you choose, and the element adopts that markup.
 Without it the element renders from its attributes and formats the time in the visitor's locale and zone.
+
+`getBuildInfo()` finds the commit, the build time, and a link to the commit. See [Build info](#build-info). To show
+something else, such as a release number, pass your own `version`, `versionUrl`, and `built`.
 
 The toggle is yours: any button, any text or icon. The package only looks for `aria-controls`.
 
@@ -70,6 +71,23 @@ note connects, so the panel shows unstyled until the script runs:
 - With `scroll-to-bottom`, opening scrolls the page to the end. Useful when the note lives in a footer.
 - Honours `prefers-reduced-motion`: the durations drop to `0s`. See [Styling](#styling) to opt out.
 
+## Build info
+
+`getBuildInfo()` from `@sjohansson/astro-version-note/build-info` returns `{ version, built, commit, versionUrl }`.
+
+- **Commit**: from the variables set by GitHub Actions, GitLab CI, Vercel, Netlify, Cloudflare Pages and Workers Builds,
+  and Azure Pipelines. Elsewhere it runs `git rev-parse HEAD`. With neither, `version` is `"dev"`.
+- **Link**: from the host's repository variables, or the `origin` remote. Without a repository on GitHub, GitLab, or
+  Bitbucket there is no link. Anyone who can see the page can see the repository's address, so leave `versionUrl` out if
+  that is private.
+- **Build time**: `SOURCE_DATE_EPOCH` when set, for reproducible builds, otherwise the time the build started reading it.
+  Every page in a build gets the same value.
+
+It takes `fallback`, `length` (of the short hash, default `7`), `env`, and `cwd`.
+
+It reads the machine it runs on, so call it in prerendered pages. A page rendered on demand would read the server instead
+of the build, and some runtimes have no git or `node:child_process`.
+
 ## API
 
 ### Element attributes
@@ -79,6 +97,7 @@ note connects, so the panel shows unstyled until the script runs:
 | `id`               | Needed for toggle buttons to find the note      | none                 |
 | `open`             | Expanded when present                           | absent               |
 | `version`          | Version to show                                 | `""`                 |
+| `version-url`      | Link for the version, `http` or `https`         | none                 |
 | `built`            | Build time, ISO 8601. Leave out to drop the row | none                 |
 | `locale`           | Locale for the build time                       | runtime locale       |
 | `time-zone`        | IANA time zone for the build time               | runtime zone         |
@@ -100,13 +119,14 @@ The markup attributes are only read when the element renders its own markup. Ser
 | Export                         | Description                                                          |
 | ------------------------------ | -------------------------------------------------------------------- |
 | `versionNoteHTML(options)`     | Inner HTML for `<version-note>`. Options mirror the attributes above |
+| `getBuildInfo(opts)`           | Commit, build time, and link. Import from `/build-info`, server only |
 | `formatBuildTime(built, opts)` | The date formatting `versionNoteHTML` uses                           |
 | `registerVersionNote(opts)`    | Defines `<version-note>`. `opts.injectStyles` (default `true`)       |
 | `VersionNoteElement`           | The element class                                                    |
 | `DEFAULT_LABELS`               | Default label text                                                   |
 | `VERSION_NOTE_STYLES`          | The default stylesheet as a string                                   |
 
-`versionNoteHTML` options: `version` (required), `built` (string or Date), `locale`, `timeZone`, `versionLabel`,
+`versionNoteHTML` options: `version` (required), `versionUrl`, `built` (string or Date), `locale`, `timeZone`, `versionLabel`,
 `builtLabel`, `closeLabel`, `closeText`, `closeClass`, and `closeHTML` (trusted HTML for the close button, such as an
 icon; wins over `closeText`).
 
@@ -150,7 +170,7 @@ version-note {
 ```
 
 Classes: `.version-note` (panel), `.version-note__close`, `.version-note__list` (a `<dl>`), `.version-note__label`,
-`.version-note__value`. To replace the styles entirely, pass `styles: false` to the integration (or
+`.version-note__value`, `.version-note__link`. To replace the styles entirely, pass `styles: false` to the integration (or
 `injectStyles: false` to `registerVersionNote`) and write your own against `version-note`, `version-note[open]`, and
 those classes.
 
