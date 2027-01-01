@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startPlausible, track } from "../src/client";
-import type { PlausibleRequestPayload } from "../src/options";
+import { type PlausibleRequestPayload, startPlausible, track } from "../src/client";
+
 import { createRelay, DEFAULT_UPSTREAM } from "../src/relay";
 
 describe("startPlausible", () => {
