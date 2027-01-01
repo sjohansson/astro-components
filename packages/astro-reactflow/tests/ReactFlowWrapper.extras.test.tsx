@@ -60,6 +60,8 @@ vi.mock("@xyflow/react", async () => {
       fitView: (...args: unknown[]) => fitView(...args),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
       setViewport: vi.fn(),
+      getNodes: vi.fn(() => []),
+      getNodesBounds: vi.fn(() => ({ x: -50, y: 20, width: 600, height: 400 })),
     }),
     // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
     useNodesState: (initialNodes: any) => [initialNodes, vi.fn(), vi.fn()],
@@ -357,17 +359,28 @@ describe("image export", () => {
     expect(toPng.mock.calls[0]?.[1]).toMatchObject({ backgroundColor: "#1a1a1a" });
   });
 
-  it("passes the pane size to the exporter", async () => {
+  it("sizes the image to the whole diagram, not to the pane", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const restore = stubOffsets(640, 480);
     try {
       render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport />);
       fireEvent.click(screen.getByRole("button", { name: /Export as PNG/i }));
       await waitFor(() => expect(click).toHaveBeenCalled());
-      expect(toPng.mock.calls[0]?.[1]).toMatchObject({ width: 640, height: 480 });
+      // The 600×400 node bounds plus 40px on each side.
+      expect(toPng.mock.calls[0]?.[1]).toMatchObject({ width: 680, height: 480 });
     } finally {
       restore();
     }
+  });
+
+  it("names the file after the title", async () => {
+    let fileName = "";
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      fileName = this.download;
+    });
+    render(<ReactFlowWrapper nodes={nodes} edges={edges} enableExport title="Order Flow (v2)" />);
+    fireEvent.click(screen.getByRole("button", { name: /Export as SVG/i }));
+    await waitFor(() => expect(fileName).toBe("order-flow-v2.svg"));
   });
 
   it("logs a failed export instead of throwing", async () => {
