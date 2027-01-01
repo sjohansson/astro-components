@@ -14,6 +14,8 @@ export interface VersionNoteFormatOptions {
 export interface VersionNoteMarkupOptions extends VersionNoteFormatOptions {
   /** Version to show, usually a short commit hash. */
   version: string;
+  /** Link for the version, such as the commit on GitHub. Anything but an http or https URL is ignored. */
+  versionUrl?: string | undefined;
   /** Build time as an ISO 8601 string or a Date. Omit to leave the row out. */
   built?: string | Date | undefined;
   versionLabel?: string | undefined;
@@ -55,10 +57,17 @@ function row(label: string, value: string): string {
   return `<dt class="version-note__label">${escapeHtml(label)}</dt><dd class="version-note__value">${value}</dd>`;
 }
 
+function versionValue(version: string, url: string | undefined): string {
+  const code = `<code>${escapeHtml(version)}</code>`;
+  return url && /^https?:\/\//i.test(url)
+    ? `<a class="version-note__link" href="${escapeHtml(url)}">${code}</a>`
+    : code;
+}
+
 /** Inner HTML for `<version-note>`. */
 export function versionNoteHTML(options: VersionNoteMarkupOptions): string {
   const closeClass = ["version-note__close", options.closeClass].filter(Boolean).join(" ");
-  const rows = [row(options.versionLabel ?? DEFAULT_LABELS.version, `<code>${escapeHtml(options.version)}</code>`)];
+  const rows = [row(options.versionLabel ?? DEFAULT_LABELS.version, versionValue(options.version, options.versionUrl))];
   if (options.built !== undefined) {
     const built = options.built instanceof Date ? options.built.toISOString() : options.built;
     const shown = formatBuildTime(options.built, options);
