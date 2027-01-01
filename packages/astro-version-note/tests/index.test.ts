@@ -16,6 +16,7 @@ describe("package exports", () => {
     expect(VersionNoteElement.observedAttributes).toEqual([
       "open",
       "version",
+      "version-url",
       "built",
       "locale",
       "time-zone",
@@ -37,7 +38,7 @@ describe("package exports", () => {
     const { VERSION_NOTE_STYLES } = await import("../src/styles");
     const reduced = VERSION_NOTE_STYLES.slice(VERSION_NOTE_STYLES.indexOf("prefers-reduced-motion"));
     expect(reduced).toMatch(/--version-note-duration: 0s;\s*--version-note-line-duration: 0s;/);
-    for (const [, value] of VERSION_NOTE_STYLES.matchAll(/transition:([^;]+);/g)) {
+    for (const [, value = ""] of VERSION_NOTE_STYLES.matchAll(/transition:([^;]+);/g)) {
       // A literal 0s (no wait) is fine. Any real duration must come from a property.
       expect(value.replaceAll(/\b0s\b/g, "")).not.toMatch(/\d+m?s/);
     }

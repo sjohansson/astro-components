@@ -17,7 +17,7 @@ let fetchMock: Mock;
 let navigate: Mock;
 
 function setHook(hook: Hook | undefined): void {
-  (window as ConfigWindow).umamiConfig["beforeSend"] = hook;
+  (window as unknown as ConfigWindow).umamiConfig["beforeSend"] = hook;
 }
 
 /** A tracked link inside the document. Clicks dispatch on the inner span, so the listener has to find the anchor. */
