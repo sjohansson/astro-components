@@ -129,6 +129,10 @@ CLI options:
 --dry-run          Print the result instead of writing it
 ```
 
+Rate limits, server errors and network errors are retried up to four times, over about 15 seconds or as long as Umami
+asks for in `Retry-After` (at most a minute). If it still fails, the command exits with an error and leaves the file as it
+was.
+
 Umami returns at most 100 rows per query, so the sync splits the time range in half until every part fits. Results
 stay exact however many items you have.
 
