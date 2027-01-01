@@ -136,6 +136,7 @@ Relay options:
 | `ipHeaders`     |                          | Headers to read the visitor IP from, in order, when none is passed in.     |
 | `maxBodyLength` | `16384`                  | Largest request body accepted, in bytes.                                   |
 | `events`        |                          | Validation for custom events, see below.                                   |
+| `timeout`       | `10000`                  | Milliseconds to wait for Plausible before answering 502.                   |
 | `onError`       |                          | Called when Plausible cannot be reached. The response is a 502 either way. |
 
 The relay answers 405 for anything but POST, 413 for a body over the limit, 400 for anything it will not forward,
