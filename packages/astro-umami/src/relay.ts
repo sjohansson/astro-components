@@ -39,7 +39,14 @@ export interface RelayOptions {
    */
   events?: Record<string, RelayRule>;
 
-  /** Called when Umami cannot be reached. */
+  /**
+   * How long to wait for Umami, in milliseconds. Without a limit a slow upstream keeps the function running, and
+   * billed, until the platform stops it.
+   * @default 10000
+   */
+  timeout?: number;
+
+  /** Called when Umami cannot be reached or takes longer than `timeout`. */
   onError?: (error: unknown) => void;
 }
 
@@ -61,7 +68,7 @@ export interface RelayResult {
 export interface Relay {
   /** Builds the upstream request, or null when the event is not for this relay or not valid. */
   forward(rawBody: unknown, headers: RelayHeaders, clientIp?: string): RelayForward | null;
-  /** Sends a forward to Umami. Throws when Umami cannot be reached. */
+  /** Sends a forward to Umami. Throws when Umami cannot be reached in time. */
   send(forward: RelayForward): Promise<RelayResult>;
   /** Handles a web standard request end to end. Pass the visitor IP when the platform gives it to you. */
   handle(request: Request, context?: { clientIp?: string }): Promise<Response>;
@@ -69,6 +76,7 @@ export interface Relay {
 
 export const DEFAULT_UPSTREAM = "https://gateway.umami.is";
 export const DEFAULT_MAX_BODY_LENGTH = 16 * 1024;
+export const DEFAULT_TIMEOUT = 10_000;
 
 const FORWARDED_HEADERS = ["x-umami-cache", "x-umami-website-id", "x-umami-hostname"];
 /**
@@ -166,6 +174,7 @@ export function createRelay(options: RelayOptions): Relay {
   }
   const upstream = `${(options.upstream ?? DEFAULT_UPSTREAM).replace(/\/$/, "")}/api/send`;
   const maxBodyLength = options.maxBodyLength ?? DEFAULT_MAX_BODY_LENGTH;
+  const timeout = options.timeout ?? DEFAULT_TIMEOUT;
   const rules = compileRules(options.events);
   const ipHeaders = options.ipHeaders?.map((name) => name.toLowerCase()) ?? DEFAULT_IP_HEADERS;
 
@@ -211,7 +220,13 @@ export function createRelay(options: RelayOptions): Relay {
     },
 
     async send(forward) {
-      const res = await fetch(forward.url, { method: "POST", headers: forward.headers, body: forward.body });
+      const res = await fetch(forward.url, {
+        method: "POST",
+        headers: forward.headers,
+        body: forward.body,
+        // Also covers reading the response below.
+        signal: AbortSignal.timeout(timeout),
+      });
       return {
         status: res.status,
         contentType: res.headers.get("content-type") ?? "application/json",

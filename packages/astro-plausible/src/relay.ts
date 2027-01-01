@@ -40,7 +40,14 @@ export interface RelayOptions {
    */
   events?: Record<string, RelayRule>;
 
-  /** Called when Plausible cannot be reached. */
+  /**
+   * How long to wait for Plausible, in milliseconds. Without a limit a slow upstream keeps the function running, and
+   * billed, until the platform stops it.
+   * @default 10000
+   */
+  timeout?: number;
+
+  /** Called when Plausible cannot be reached or takes longer than `timeout`. */
   onError?: (error: unknown) => void;
 }
 
@@ -62,7 +69,7 @@ export interface RelayResult {
 export interface Relay {
   /** Builds the upstream request, or null when the event is not for this relay or not valid. */
   forward(rawBody: unknown, headers: RelayHeaders, clientIp?: string): RelayForward | null;
-  /** Sends a forward to Plausible. Throws when Plausible cannot be reached. */
+  /** Sends a forward to Plausible. Throws when Plausible cannot be reached in time. */
   send(forward: RelayForward): Promise<RelayResult>;
   /** Handles a web standard request end to end. Pass the visitor IP when the platform gives it to you. */
   handle(request: Request, context?: { clientIp?: string }): Promise<Response>;
@@ -70,6 +77,7 @@ export interface Relay {
 
 export const DEFAULT_UPSTREAM = "https://plausible.io";
 export const DEFAULT_MAX_BODY_LENGTH = 16 * 1024;
+export const DEFAULT_TIMEOUT = 10_000;
 
 /**
  * Platform headers that carry the visitor IP, most specific first. x-forwarded-for is last because proxies append to
@@ -169,6 +177,7 @@ export function createRelay(options: RelayOptions): Relay {
   }
   const upstream = `${(options.upstream ?? DEFAULT_UPSTREAM).replace(/\/$/, "")}/api/event`;
   const maxBodyLength = options.maxBodyLength ?? DEFAULT_MAX_BODY_LENGTH;
+  const timeout = options.timeout ?? DEFAULT_TIMEOUT;
   const rules = compileRules(options.events);
   const ipHeaders = options.ipHeaders?.map((name) => name.toLowerCase()) ?? DEFAULT_IP_HEADERS;
 
@@ -207,7 +216,13 @@ export function createRelay(options: RelayOptions): Relay {
     },
 
     async send(forward) {
-      const res = await fetch(forward.url, { method: "POST", headers: forward.headers, body: forward.body });
+      const res = await fetch(forward.url, {
+        method: "POST",
+        headers: forward.headers,
+        body: forward.body,
+        // Also covers reading the response below.
+        signal: AbortSignal.timeout(timeout),
+      });
       return {
         status: res.status,
         contentType: res.headers.get("content-type") ?? "text/plain",
