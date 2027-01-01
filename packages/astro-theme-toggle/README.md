@@ -5,7 +5,7 @@ A comprehensive, SSR-friendly theme system built for Astro 5, 6, and 7. Supports
 ## Features
 
 - 🎨 **5 Theme Modes**: System, Light, Dark, High Contrast Light, High Contrast Dark
-- ♿ **Accessible**: Full keyboard navigation and ARIA support
+- ♿ **Accessible**: Keyboard support and ARIA roles
 - 🎯 **Type-Safe**: Full TypeScript support with exported types
 - 🎨 **CSS Custom Properties**: Easy theming with CSS variables
 - 📦 **Lightweight**: No external dependencies
@@ -515,10 +515,11 @@ import type { ThemeConfig, ThemeColors, ThemeControllerProps } from "@sjohansson
 
 ## Accessibility
 
-- Full keyboard navigation support
-- ARIA labels and roles
-- Focus indicators
-- Screen reader friendly
+- `<theme-toggle>` is a button.
+- `<theme-controller>` is a menu button. Enter, Space, or an arrow key opens it on the selected option. Arrow keys, Home,
+  and End move between options, and Enter or Space picks one. The menu stays open so several can be changed. Escape
+  closes it and returns to the button, and Tab closes it and moves on.
+- Visible focus indicators
 - Respects `prefers-color-scheme` and `prefers-contrast` media queries
 
 ## Styling
