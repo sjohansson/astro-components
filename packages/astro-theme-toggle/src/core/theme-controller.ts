@@ -1,8 +1,9 @@
+import { escapeHtml } from "../../../../shared/dom/escape-html";
 import {
   applyThemeColors,
   clearThemeColors,
-  defaultThemes,
   groupByFamily,
+  parseThemes,
   resolveAxes,
   resolveTheme,
   themeColorValues,
@@ -170,17 +171,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   // ── Configuration ──
 
   private resolveThemes(): void {
-    const themesAttr = this.getAttribute("themes");
-    let source: ThemeConfig[];
-    if (themesAttr) {
-      try {
-        source = JSON.parse(themesAttr);
-      } catch {
-        source = defaultThemes;
-      }
-    } else {
-      source = defaultThemes;
-    }
+    const source = parseThemes(this.getAttribute("themes"));
 
     // The preset no longer filters the theme list — it gates which axis
     // controls are shown (see `enabledAxes`). All of a family's variants stay
@@ -756,9 +747,9 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   };
 
   private initSwatches(): void {
-    for (const fam of this.families) {
-      const swatch = this.querySelector<HTMLElement>(`[data-family-swatch="${fam.id}"]`);
-      if (!swatch) {
+    for (const swatch of this.querySelectorAll<HTMLElement>("[data-family-swatch]")) {
+      const fam = this.families.find((f) => f.id === swatch.dataset["familySwatch"]);
+      if (!fam) {
         continue;
       }
       const lightVariant =
@@ -810,7 +801,9 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   }
 
   /** Build one axis option button. */
-  private optionButton(attr: string, value: string, label: string, iconSvg: string): string {
+  private optionButton(attr: string, rawValue: string, rawLabel: string, iconSvg: string): string {
+    const value = escapeHtml(rawValue);
+    const label = escapeHtml(rawLabel);
     return `<button type="button" class="theme-option-btn" role="menuitemradio" aria-checked="false"
       ${attr}="${value}" aria-label="${label}" title="${label}">
       ${this.svgWrap(iconSvg, 'class="option-icon"')}
@@ -848,13 +841,15 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     // Family (only when more than one family is loaded)
     if (this.hasMultipleFamilies) {
       const familyButtons = this.families
-        .map(
-          (fam) => `<button type="button" class="theme-option-btn family-btn" role="menuitemradio" aria-checked="false"
-              data-family-option="${fam.id}" aria-label="${fam.label}" title="${fam.label}">
-              <span class="option-swatch" data-family-swatch="${fam.id}"></span>
-              ${this.showLabels ? `<span class="option-label">${fam.label}</span>` : ""}
-            </button>`,
-        )
+        .map((fam) => {
+          const id = escapeHtml(fam.id);
+          const label = escapeHtml(fam.label);
+          return `<button type="button" class="theme-option-btn family-btn" role="menuitemradio" aria-checked="false"
+              data-family-option="${id}" aria-label="${label}" title="${label}">
+              <span class="option-swatch" data-family-swatch="${id}"></span>
+              ${this.showLabels ? `<span class="option-label">${label}</span>` : ""}
+            </button>`;
+        })
         .join("");
       sections.push(this.panelSection("Theme", familyButtons, "family-section"));
     }

@@ -260,6 +260,21 @@ export function groupByFamily(themes: ThemeConfig[]): ThemeFamily[] {
   return Array.from(map.values());
 }
 
+/** Parse a `themes` attribute. Anything but a JSON array gives the default themes. */
+export function parseThemes(json: string | null): ThemeConfig[] {
+  if (json) {
+    try {
+      const parsed: unknown = JSON.parse(json);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch {
+      // Not JSON: use the defaults.
+    }
+  }
+  return [...defaultThemes];
+}
+
 /**
  * Get all unique family IDs from a set of themes.
  */
