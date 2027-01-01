@@ -208,6 +208,16 @@ also when the visitor has zoomed or panned, and leaves out the controls, minimap
 computed background color of the wrapper (`--arf-surface` by default). The file is named after `title`, or `diagram` without
 one. The export code is downloaded on the first click.
 
+## Accessibility
+
+- The diagram is a figure named after `title`, so give it one. Nodes are read as text, and edges as "Start to Process",
+  followed by their label.
+- Node and edge names follow the order of your `nodes` and `edges`, so list them in reading order.
+- In a static diagram only the buttons are tab stops. With `interactive`, nodes and edges are too, and can be selected
+  and moved with the keyboard.
+- Focus mode is a dialog. Tab stays inside it, and Escape closes it.
+- A diagram needs JavaScript. If it carries something the text around it does not say, describe it there as well.
+
 ## Attribution
 
 React Flow shows a small "React Flow" link in the corner of every diagram, and the wrapper keeps it by default. Pass

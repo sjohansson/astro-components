@@ -514,3 +514,36 @@ describe("focus mode viewport", () => {
     await waitFor(() => expect(fitView).toHaveBeenCalledWith({ padding: "6.5%", duration: 400 }));
   });
 });
+
+describe("accessible names", () => {
+  const diagram: { nodes: DiagramNode[]; edges: DiagramEdge[] } = {
+    nodes: [
+      { id: "1", label: "Start", position: { x: 0, y: 0 } },
+      { id: "2", label: "Check", position: { x: 0, y: 100 } },
+      { id: "3", label: "", position: { x: 0, y: 200 } },
+    ],
+    edges: [
+      { id: "a", source: "1", target: "2" },
+      { id: "b", source: "2", target: "3", label: "ok" },
+    ],
+  };
+
+  it("names the figure after the title", () => {
+    const { rerender } = render(<ReactFlowWrapper {...diagram} title="Release" />);
+    expect(screen.getByRole("figure", { name: "Release" })).toBeInTheDocument();
+    rerender(<ReactFlowWrapper {...diagram} />);
+    expect(screen.getByRole("figure", { name: "Diagram" })).toBeInTheDocument();
+  });
+
+  it("names edges after the nodes they join, and their own label", () => {
+    render(<ReactFlowWrapper {...diagram} />);
+    const names = flowHandlers.edges.map((edge: { ariaLabel: string }) => edge.ariaLabel);
+    expect(names).toEqual(["Start to Check", "Check to 3: ok"]);
+  });
+
+  it.each([true, false])("makes nodes and edges tab stops only when interactive: %s", (interactive) => {
+    render(<ReactFlowWrapper {...diagram} interactive={interactive} />);
+    expect(flowHandlers.nodesFocusable).toBe(interactive);
+    expect(flowHandlers.edgesFocusable).toBe(interactive);
+  });
+});

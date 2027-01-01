@@ -385,9 +385,13 @@ function ReactFlowWrapperInner({
     [nodeDefs, getInternalNode],
   );
 
+  const nodeLabels = useMemo(() => new Map(nodeDefs.map(({ id, label }) => [id, label])), [nodeDefs]);
+
   const initialEdges: Edge[] = useMemo(
     () =>
       edgeDefs.map((edge) => {
+        // React Flow's own name for an edge uses the node ids.
+        const [from, to] = [edge.source, edge.target].map((id) => nodeLabels.get(id) || id);
         const strokeWidth = edge.strokeWidth ?? defaultStrokeWidth;
 
         const reactFlowEdge: Edge = {
@@ -396,6 +400,7 @@ function ReactFlowWrapperInner({
           target: edge.target,
           type: edge.type || "smoothstep",
           style: { ...edge.style, strokeWidth },
+          ariaLabel: `${from} to ${to}${edge.label ? `: ${edge.label}` : ""}`,
         };
         if (edge.label !== undefined) reactFlowEdge.label = edge.label;
         if (edge.animated !== undefined) reactFlowEdge.animated = edge.animated;
@@ -410,7 +415,7 @@ function ReactFlowWrapperInner({
 
         return reactFlowEdge;
       }),
-    [edgeDefs, defaultMarkerEnd, defaultStrokeWidth],
+    [edgeDefs, nodeLabels, defaultMarkerEnd, defaultStrokeWidth],
   );
 
   const [nodes, _setNodes, onNodesChange] = useNodesState(initialNodes);
@@ -546,7 +551,7 @@ function ReactFlowWrapperInner({
     ? {}
     : { width: toCssDimension(width), height: toCssDimension(height), ...style };
 
-  const focusModeProps = isFocusMode
+  const roleProps = isFocusMode
     ? ({
         popover: "manual",
         role: "dialog",
@@ -554,7 +559,7 @@ function ReactFlowWrapperInner({
         "aria-label": title ?? "Diagram",
         onKeyDown: keepTabInside,
       } as const)
-    : {};
+    : ({ role: "figure", "aria-label": title ?? "Diagram" } as const);
 
   // Only wire interaction handlers when interactive (avoids passing `undefined`
   // to optional props under exactOptionalPropertyTypes).
@@ -569,7 +574,7 @@ function ReactFlowWrapperInner({
       className={containerClassName}
       data-color-mode={resolvedColorMode}
       style={containerStyle}
-      {...focusModeProps}
+      {...roleProps}
     >
       {title && !isFocusMode && <div className="reactflow-title">{title}</div>}
       <div className="reactflow-pane" ref={paneRef}>
@@ -583,6 +588,10 @@ function ReactFlowWrapperInner({
           // directly works on both majors without passing a prop one of them
           // would forward to the DOM as an unknown attribute.
           className={resolvedColorMode}
+          // Static nodes and edges have nothing to operate, so they are not tab stops.
+          // React Flow would also tell screen readers to press Enter to select them.
+          nodesFocusable={interactive}
+          edgesFocusable={interactive}
           nodesDraggable={interactive}
           nodesConnectable={interactive}
           elementsSelectable={interactive}
