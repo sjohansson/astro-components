@@ -141,6 +141,46 @@ describe("<theme-controller> panel", () => {
     expect(isOpen(el)).toBe(true);
   });
 
+  it("keeps an open panel open, and focus in place, when an attribute changes", () => {
+    const el = mount();
+    trigger(el).click();
+    q(el, '[data-scheme-option="light"]').focus();
+
+    el.setAttribute("show-labels", "");
+
+    expect(isOpen(el)).toBe(true);
+    expect(trigger(el).getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(q(el, '[data-scheme-option="light"]'));
+    trigger(el).click();
+    expect(isOpen(el)).toBe(false);
+  });
+
+  it("is closed, and opens with one click, after being moved in the page", () => {
+    const el = mount();
+    trigger(el).click();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    host.appendChild(el);
+    expect(isOpen(el)).toBe(false);
+    trigger(el).click();
+    expect(isOpen(el)).toBe(true);
+  });
+
+  it("renders once per upgrade, and not for an attribute set to the same value", () => {
+    const render = vi.spyOn(ThemeControllerElement.prototype as unknown as { render: () => void }, "render");
+    try {
+      document.body.innerHTML = '<theme-controller preset="full" show-labels expand-side="end"></theme-controller>';
+      expect(render).toHaveBeenCalledTimes(1);
+      const el = q(document.body, "theme-controller");
+      el.setAttribute("preset", "full");
+      expect(render).toHaveBeenCalledTimes(1);
+      el.setAttribute("preset", "basic");
+      expect(render).toHaveBeenCalledTimes(2);
+    } finally {
+      render.mockRestore();
+    }
+  });
+
   it("ignores an outside click while already closed", () => {
     const el = mount();
     document.body.click();

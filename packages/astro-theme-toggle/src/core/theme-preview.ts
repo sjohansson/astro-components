@@ -19,16 +19,24 @@ function variantCount(count: number): string {
  * @attr {string} themes - JSON string of ThemeConfig[] (overrides defaults)
  */
 export class ThemePreviewElement extends SSRSafeHTMLElement {
+  /** Set once rendered. Attributes present from the start report a change each before that. */
+  private ready = false;
+
   static get observedAttributes(): string[] {
     return ["preset", "family", "theme", "themes"];
   }
 
   connectedCallback(): void {
     this.render();
+    this.ready = true;
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) {
+  disconnectedCallback(): void {
+    this.ready = false;
+  }
+
+  attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
+    if (this.ready && oldValue !== newValue) {
       this.render();
     }
   }

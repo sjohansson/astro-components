@@ -105,6 +105,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private families: ThemeFamily[] = [];
   private hasMultipleFamilies = false;
   private isOpen = false;
+  /** Set once rendered. Attributes present from the start report a change each before that. */
+  private ready = false;
   private currentFamily = "";
   // Three independent selection axes. "system" follows the OS where a signal
   // exists (scheme, contrast); color-vision has no OS signal so it is explicit.
@@ -142,9 +144,12 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
     document.addEventListener("astro:after-swap", this.reinit);
     document.addEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
+    this.ready = true;
   }
 
   disconnectedCallback(): void {
+    this.ready = false;
+    this.isOpen = false;
     document.removeEventListener("astro:after-swap", this.reinit);
     document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
     document.removeEventListener("click", this.handleOutsideClick);
@@ -158,14 +163,29 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     }
   }
 
-  attributeChangedCallback(): void {
-    if (this.isConnected) {
-      this.resolveThemes();
-      this.render();
-      this.restorePreferences();
-      this.applyCurrentSelection();
-      this.bindEvents();
+  attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
+    if (!this.ready || oldValue === newValue) {
+      return;
     }
+    const focused = this.contains(document.activeElement) ? this.controlKey(document.activeElement) : undefined;
+    this.resolveThemes();
+    this.render();
+    this.restorePreferences();
+    this.applyCurrentSelection();
+    this.bindEvents();
+
+    // The markup is new, so put back what the visitor was doing in the old one.
+    if (this.isOpen) {
+      this.showPanelState();
+    }
+    if (focused) {
+      [...this.querySelectorAll("button")].find((btn) => this.controlKey(btn) === focused)?.focus();
+    }
+  }
+
+  /** Tells one button of this element from another across renders. */
+  private controlKey(control: Element | null): string {
+    return JSON.stringify({ ...(control as HTMLElement | null)?.dataset });
   }
 
   // ── Configuration ──
@@ -537,13 +557,16 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
 
   private togglePanel(): void {
     this.isOpen = !this.isOpen;
-    const panel = this.querySelector(".theme-panel");
-    const trigger = this.querySelector("[data-theme-trigger]");
+    this.showPanelState();
+  }
+
+  /** Reflect `isOpen` on the panel and the trigger. */
+  private showPanelState(): void {
     if (this.isOpen) {
       this.resolveSide();
     }
-    panel?.classList.toggle("open", this.isOpen);
-    trigger?.setAttribute("aria-expanded", String(this.isOpen));
+    this.querySelector(".theme-panel")?.classList.toggle("open", this.isOpen);
+    this.querySelector("[data-theme-trigger]")?.setAttribute("aria-expanded", String(this.isOpen));
   }
 
   /**
@@ -588,8 +611,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       return;
     }
     this.isOpen = false;
-    this.querySelector(".theme-panel")?.classList.remove("open");
-    this.querySelector("[data-theme-trigger]")?.setAttribute("aria-expanded", "false");
+    this.showPanelState();
   }
 
   // ── Direction ──
