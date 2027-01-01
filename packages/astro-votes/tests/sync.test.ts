@@ -105,14 +105,14 @@ describe("fetchUmamiValues", () => {
 
   it("splits a window that hits the row limit", async () => {
     const full: ValueRow[] = Array.from({ length: UMAMI_ROW_LIMIT }, (_, i) => ({ value: `p${i}:up`, total: 1 }));
-    const fetch = vi.fn(async (url: string) => {
-      const params = new URL(url).searchParams;
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      const params = new URL(String(url)).searchParams;
       const whole = params.get("startAt") === "0" && params.get("endAt") === "1000000";
       return response(whole ? full : full.slice(0, 50));
     });
     const rows = await fetchUmamiValues({ ...base, fetch });
     expect(fetch).toHaveBeenCalledTimes(3);
-    const halves = fetch.mock.calls.slice(1).map(([u]) => new URL(u).searchParams);
+    const halves = fetch.mock.calls.slice(1).map(([u]) => new URL(String(u)).searchParams);
     expect(halves.map((p) => [p.get("startAt"), p.get("endAt")])).toEqual([
       ["0", "500000"],
       ["500001", "1000000"],

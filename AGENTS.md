@@ -27,6 +27,7 @@ examples/
 tsdown.package.config.ts # Shared tsdown build factory
 vitest.config.ts         # Shared test config
 tsconfig.json            # Root TypeScript config (all packages extend this)
+tsconfig.tests.json      # Same, for the tests (allows dot access on index signatures, as Biome wants)
 biome.json               # Linter & formatter config
 ```
 
@@ -151,7 +152,7 @@ pnpm build
 pnpm test
 pnpm test --run          # single run, no watch
 
-# Type check (tsc --noEmit)
+# Type check (tsc --noEmit: sources, then tests with tsconfig.tests.json)
 pnpm typecheck
 
 # Lint & format (biome)
