@@ -369,6 +369,11 @@ export function generateThemeStylesheet(themes: ThemeConfig[], attributeName = "
   return themes.map((t) => generateThemeCSS(t, `[${attributeName}="${t.id}"]`)).join("\n");
 }
 
+/** A theme's color tokens as CSS custom properties, by name. */
+export function themeColorValues(colors: ThemeColors): Record<string, string> {
+  return Object.fromEntries(themeColorVars.map(([name, get]) => [name, get(colors)]));
+}
+
 /**
  * Apply a theme's color tokens as CSS custom properties on an element.
  */

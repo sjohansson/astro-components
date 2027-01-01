@@ -1,4 +1,12 @@
-import { clearThemeColors, defaultThemes, groupByFamily, resolveAxes, resolveTheme } from "../theme-config";
+import {
+  applyThemeColors,
+  clearThemeColors,
+  defaultThemes,
+  groupByFamily,
+  resolveAxes,
+  resolveTheme,
+  themeColorValues,
+} from "../theme-config";
 import type {
   ThemeApplyMode,
   ThemeAxis,
@@ -18,6 +26,7 @@ import {
 } from "./shared-state";
 import { SSRSafeHTMLElement } from "./ssr-base";
 import { readStored, removeStored, writeStored } from "./storage";
+import { STORED_COLORS_KEY, type StoredThemeColors } from "./theme-init";
 
 /** The explicit label position, or the default for the panel direction: below when horizontal, right when vertical. */
 function effectiveLabelPosition(labelPos: string, direction: string): string {
@@ -397,6 +406,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       }
     } else {
       clearThemeColors(root);
+      removeStored(STORED_COLORS_KEY);
     }
 
     // Data attributes — emitted from the literal effective axis state, so a
@@ -442,26 +452,14 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     sync("data-variation-option", this.currentVariation);
   }
 
+  /** Set the theme's colors inline on <html>, and store them for the init script to replay before paint. */
   private applyColors(config: ThemeConfig): void {
-    const { colors } = config;
-    const root = document.documentElement;
-    root.style.setProperty("--theme-bg-primary", colors.background.primary);
-    root.style.setProperty("--theme-bg-secondary", colors.background.secondary);
-    root.style.setProperty("--theme-bg-tertiary", colors.background.tertiary);
-    root.style.setProperty("--theme-fg-primary", colors.foreground.primary);
-    root.style.setProperty("--theme-fg-secondary", colors.foreground.secondary);
-    root.style.setProperty("--theme-fg-tertiary", colors.foreground.tertiary);
-    root.style.setProperty("--theme-border-default", colors.border.default);
-    root.style.setProperty("--theme-border-hover", colors.border.hover);
-    root.style.setProperty("--theme-border-focus", colors.border.focus);
-    root.style.setProperty("--theme-interactive-default", colors.interactive.default);
-    root.style.setProperty("--theme-interactive-hover", colors.interactive.hover);
-    root.style.setProperty("--theme-interactive-active", colors.interactive.active);
-    root.style.setProperty("--theme-interactive-disabled", colors.interactive.disabled);
-    root.style.setProperty("--theme-success", colors.semantic.success);
-    root.style.setProperty("--theme-warning", colors.semantic.warning);
-    root.style.setProperty("--theme-error", colors.semantic.error);
-    root.style.setProperty("--theme-info", colors.semantic.info);
+    applyThemeColors(config.colors, document.documentElement);
+    const stored: StoredThemeColors = { scheme: this.effectiveScheme(), vars: themeColorValues(config.colors) };
+    if (!this.showContrastControl || this.currentContrast === "system") {
+      stored.systemContrast = this.effectiveContrast();
+    }
+    writeStored(STORED_COLORS_KEY, JSON.stringify(stored));
   }
 
   /**
