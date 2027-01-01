@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./build-info": {
+      "types": "./dist/build-info.d.ts",
+      "import": "./dist/build-info.js"
+    },
     "./integration": {
       "types": "./dist/integration.d.ts",
       "import": "./dist/integration.js"
