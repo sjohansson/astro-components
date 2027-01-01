@@ -22,6 +22,48 @@ const MIN_WINDOW_MS = 60_000;
 /** Stays under Umami Cloud's 50 calls per 15 seconds per key. */
 const REQUEST_GAP_MS = 350;
 
+/** Tries per request, the first one included. */
+const MAX_ATTEMPTS = 5;
+
+/** Wait before the first retry. Doubles each time, so 15 seconds in all: one Umami Cloud rate limit window. */
+const RETRY_DELAY_MS = 1000;
+
+/** Longest `Retry-After` to honor. Past this, failing the job is better than paying for an idle runner. */
+const MAX_RETRY_AFTER_MS = 60_000;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Wait asked for by a `Retry-After` header, in seconds or as a date. Null without a usable one. */
+function retryAfter(res: Response): number | null {
+  const value = res.headers.get("retry-after");
+  if (!value) return null;
+  const seconds = Number(value);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
+  return Number.isNaN(ms) ? null : Math.max(0, ms);
+}
+
+/**
+ * Fetches with retries for what passes by itself: a network error, a rate limit (429) or a server error (5xx).
+ * Returns any other response as is, and the last one when the tries run out.
+ */
+async function fetchWithRetry(request: () => Promise<Response>, retryDelay: number): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt === MAX_ATTEMPTS;
+    let wait = retryDelay * 2 ** (attempt - 1);
+    try {
+      const res = await request();
+      if (last || (res.status !== 429 && res.status < 500)) return res;
+      const asked = retryAfter(res);
+      if (asked !== null && asked > MAX_RETRY_AFTER_MS) return res;
+      wait = Math.max(wait, asked ?? 0);
+      await res.body?.cancel();
+    } catch (error) {
+      if (last) throw error;
+    }
+    await sleep(wait);
+  }
+}
+
 /** Drops trailing slashes. A loop, not `/\/+$/`, which backtracks quadratically on a long run of slashes. */
 function trimTrailingSlashes(url: string): string {
   let end = url.length;
@@ -110,11 +152,14 @@ export interface UmamiFetchOptions {
   fetch?: typeof globalThis.fetch;
   /** Pause between requests in ms. */
   requestGap?: number;
+  /** Pause before the first retry in ms. Each further retry waits twice as long. */
+  retryDelay?: number;
 }
 
 /**
  * Fetches every vote value between `startAt` and `endAt`. Umami caps a values
  * query at 100 rows, so a full window is split in half until each part fits.
+ * Rate limits, server errors and network errors are retried.
  */
 export async function fetchUmamiValues(options: UmamiFetchOptions): Promise<ValueRow[]> {
   const doFetch = options.fetch ?? globalThis.fetch;
@@ -130,7 +175,7 @@ export async function fetchUmamiValues(options: UmamiFetchOptions): Promise<Valu
   let first = true;
 
   const query = async (startAt: number, endAt: number): Promise<ValueRow[]> => {
-    if (!first && gap > 0) await new Promise((resolve) => setTimeout(resolve, gap));
+    if (!first && gap > 0) await sleep(gap);
     first = false;
 
     const params = new URLSearchParams({
@@ -140,7 +185,10 @@ export async function fetchUmamiValues(options: UmamiFetchOptions): Promise<Valu
       propertyName,
     });
     const url = `${base}/websites/${encodeURIComponent(options.websiteId)}/event-data/values?${params}`;
-    const res = await doFetch(url, { headers: { accept: "application/json", ...auth } });
+    const res = await fetchWithRetry(
+      () => doFetch(url, { headers: { accept: "application/json", ...auth } }),
+      options.retryDelay ?? RETRY_DELAY_MS,
+    );
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       throw new Error(`Umami request failed with ${res.status}: ${text.slice(0, 200)}`);
