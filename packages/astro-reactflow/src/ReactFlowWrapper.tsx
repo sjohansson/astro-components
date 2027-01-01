@@ -19,7 +19,6 @@ import {
 } from "@xyflow/react";
 import {
   type CSSProperties,
-  type KeyboardEvent,
   type RefObject,
   useCallback,
   useEffect,
@@ -304,15 +303,14 @@ const useResolvedColorMode = (colorMode: "auto" | "light" | "dark"): ColorMode =
 };
 
 /** Wrap Tab around inside focus mode, so focus does not move into the page that it covers. */
-const keepTabInside = (event: KeyboardEvent<HTMLDivElement>): void => {
-  if (event.key !== "Tab") {
-    return;
-  }
-  const stops = [...event.currentTarget.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")].filter(
+const keepTabInside = (event: KeyboardEvent, dialog: HTMLElement): void => {
+  const stops = [...dialog.querySelectorAll<HTMLElement>("button, a[href], [tabindex]")].filter(
     (element) => element.tabIndex >= 0 && !element.matches(":disabled"),
   );
   const leavingFrom = event.shiftKey ? stops[0] : stops.at(-1);
-  if (document.activeElement === leavingFrom) {
+  // A zoom button is disabled at its limit, and a disabled button loses focus to the body.
+  const lostFocus = !document.activeElement || document.activeElement === document.body;
+  if (lostFocus || document.activeElement === leavingFrom) {
     event.preventDefault();
     (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
   }
@@ -473,14 +471,16 @@ function ReactFlowWrapperInner({
     };
   }, [isFocusMode]);
 
-  // Esc exits focus mode.
+  // Keys in focus mode. On the window, because focus can be lost to the body.
   useEffect(() => {
     if (!isFocusMode) {
       return;
     }
-    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         toggleFocusMode();
+      } else if (e.key === "Tab" && wrapperRef.current) {
+        keepTabInside(e, wrapperRef.current);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -557,7 +557,6 @@ function ReactFlowWrapperInner({
         role: "dialog",
         "aria-modal": true,
         "aria-label": title ?? "Diagram",
-        onKeyDown: keepTabInside,
       } as const)
     : ({ role: "figure", "aria-label": title ?? "Diagram" } as const);
 
