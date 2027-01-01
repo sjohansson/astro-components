@@ -274,6 +274,19 @@ describe("<theme-controller> panel", () => {
 });
 
 describe("<theme-controller> panel side", () => {
+  it.each([
+    ["lines up with the right edge of the trigger when there is room to its left", 900, "end"],
+    ["lines up with the left edge near the left of the page", 20, "start"],
+  ])("%s", (_name, left, align) => {
+    const el = mount({ "expand-direction": "vertical" });
+    stubRects(el, {
+      trigger: { top: 10, bottom: 50, left, right: left + 40, width: 40, height: 40 },
+      panel: { width: 200, height: 300 },
+    });
+    trigger(el).click();
+    expect(inner(el).dataset.align).toBe(align);
+  });
+
   it("opens toward the end by default", () => {
     const el = mount();
     trigger(el).click();

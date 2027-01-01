@@ -638,15 +638,22 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       return;
     }
 
+    const triggerRect = trigger.getBoundingClientRect();
+    // Panel is visibility:hidden but laid out — measurable.
+    const panelRect = panel.getBoundingClientRect();
+
+    // A panel above or below lines up with the trigger's right edge and grows
+    // to the left. Near the left edge of the page it has to go the other way.
+    const roomLeft = triggerRect.right;
+    const roomRight = window.innerWidth - triggerRect.left;
+    inner.dataset["align"] = panelRect.width <= roomLeft || roomLeft >= roomRight ? "end" : "start";
+
     const explicit = this.expandSide;
     let side: "start" | "end";
     if (explicit === "start" || explicit === "end") {
       side = explicit;
     } else {
       const axis = inner.dataset["direction"] === "horizontal" ? "horizontal" : "vertical";
-      const triggerRect = trigger.getBoundingClientRect();
-      // Panel is visibility:hidden but laid out — measurable.
-      const panelRect = panel.getBoundingClientRect();
       const gap = 6; // matches CSS 0.375rem offset
       if (axis === "horizontal") {
         const roomEnd = window.innerWidth - triggerRect.right - gap;
@@ -1139,6 +1146,10 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     }
     [data-direction="vertical"][data-side="start"] .theme-panel.open {
       transform: translateY(0);
+    }
+    [data-direction="vertical"][data-align="start"] .theme-panel {
+      right: auto;
+      left: 0;
     }
     /* Horizontal expand: end = right of trigger, start = left of trigger */
     [data-direction="horizontal"][data-side="end"] .theme-panel {
