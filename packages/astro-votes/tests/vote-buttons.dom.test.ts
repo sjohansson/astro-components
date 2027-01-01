@@ -217,6 +217,13 @@ describe("<vote-buttons> lifecycle", () => {
     expect(el.querySelector(".vote-buttons")?.getAttribute("aria-label")).toBe("Rate this");
   });
 
+  it("leaves the styles to the page when told to", () => {
+    registerVoteButtons({ injectStyles: false });
+    document.body.append(document.createElement("vote-buttons"));
+    expect(document.getElementById("vote-buttons-styles")).toBeNull();
+    registerVoteButtons();
+  });
+
   it("re-adds styles after a view transition swap", () => {
     mount();
     document.getElementById("vote-buttons-styles")?.remove();
