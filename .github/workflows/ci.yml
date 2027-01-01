@@ -81,6 +81,9 @@ jobs:
       - name: Build packages
         run: pnpm run build
 
+      - name: Check published packages
+        run: pnpm run check:packages
+
       - name: Check build artifacts
         run: |
           test -d packages/astro-reactflow/dist
