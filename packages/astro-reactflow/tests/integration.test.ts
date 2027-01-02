@@ -122,7 +122,7 @@ describe("ReactFlow Integration", () => {
 
     await setup({
       // biome-ignore lint/suspicious/noExplicitAny: minimal mock for hook param
-      config: { integrations: [{ name: "@astrojs/react" }] } as any,
+      config: { integrations: [{ name: "@astrojs/react" }], root: pathToFileURL(`${process.cwd()}/`) } as any,
       // biome-ignore lint/suspicious/noExplicitAny: minimal mock for hook param
       updateConfig: (() => {}) as any,
       // biome-ignore lint/suspicious/noExplicitAny: minimal mock for hook param

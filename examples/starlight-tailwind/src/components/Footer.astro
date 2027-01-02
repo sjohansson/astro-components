@@ -2,8 +2,12 @@
 import Default from "@astrojs/starlight/components/Footer.astro";
 import { versionNoteHTML } from "@sjohansson/astro-version-note";
 import { getBuildInfo } from "@sjohansson/astro-version-note/build-info";
+import { voteAttributes, voteButtonsHTML } from "@sjohansson/astro-votes";
+
+const votes = voteAttributes({ updated: null, items: {} }, Astro.locals.starlightRoute.id || "index");
 ---
 
 <Default />
+<vote-buttons {...votes} set:html={voteButtonsHTML(votes)} />
 <version-note id="site-version" set:html={versionNoteHTML(getBuildInfo())} />
 <button type="button" aria-controls="site-version" aria-expanded="false">Version</button>

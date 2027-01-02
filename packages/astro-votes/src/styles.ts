@@ -1,6 +1,8 @@
 /**
  * Default styles for `<vote-buttons>`. The integration bundles them at build time, so server-rendered buttons are
  * styled before any script runs. Without the integration the element injects them when it connects.
+ *
+ * The margins are set because Starlight puts one on everything in its content that follows a sibling.
  */
 export const VOTE_BUTTONS_STYLES = `
 :where(vote-buttons) {
@@ -19,6 +21,10 @@ export const VOTE_BUTTONS_STYLES = `
   display: inline-flex;
   gap: var(--votes-gap);
   align-items: center;
+}
+
+:where(vote-buttons .vote-buttons *) {
+  margin: 0;
 }
 
 :where(vote-buttons .vote-buttons__button) {

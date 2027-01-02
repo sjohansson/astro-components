@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import type { Plugin } from "vite";
 import { describe, expect, it, vi } from "vitest";
 import votesIntegration, { clientScript, STYLES_ID } from "../src/integration";
@@ -8,7 +9,12 @@ function runSetup(integration: ReturnType<typeof votesIntegration>) {
   const updateConfig = vi.fn();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), label: "test", fork: vi.fn() };
   // biome-ignore lint/suspicious/noExplicitAny: partial Astro hook context
-  (integration.hooks["astro:config:setup"] as any)({ injectScript, updateConfig, logger });
+  (integration.hooks["astro:config:setup"] as any)({
+    config: { root: pathToFileURL(`${process.cwd()}/`) },
+    injectScript,
+    updateConfig,
+    logger,
+  });
   return { injectScript, updateConfig };
 }
 

@@ -19,13 +19,14 @@ packages/
   astro-umami/           # Umami tracker + event relay    (@sjohansson/astro-umami)
   astro-plausible/       # Plausible tracker + event relay (@sjohansson/astro-plausible)
 shared/
+  astro/                 # Helpers for the integrations: stylesheets on every page
   analytics-relay/       # Relay and `init` CLI source that astro-umami and astro-plausible bundle
   dom/                   # Small helpers for the Web Components: SSR-safe base class, HTML escaping, styles
 examples/
   basic-usage/           # Example Astro site using all packages
   theming-showcase/      # Theme toggle showcase (inline colors)
   theming-showcase-attributes/ # Theme toggle showcase (data attributes, own CSS)
-  starlight-tailwind/    # Update notice and version note with Starlight and Tailwind 4
+  starlight-tailwind/    # Components with Starlight and Tailwind 4
 .changeset/              # Changesets config (versioning & publishing)
 .github/workflows/       # CI/CD (GitHub Actions)
 .github/actions/         # Composite actions shared by the workflows
@@ -235,6 +236,8 @@ pnpm changeset:publish   # build + publish to npm
 
 - Use **Light DOM** (not Shadow DOM) so styles integrate with the host page and
   class-based dark mode (`.dark`) works without `:host-context`.
+- Add styles at build time with `pageStyles()` from `shared/astro/page-styles.ts`, not `page-ssr` alone, which misses
+  pages that integrations inject, such as all of Starlight's.
 - Add styles from script with `adoptStyles()` from `shared/dom/adopt-styles.ts`, not a `<style>` tag: a strict Content
   Security Policy blocks those, and `style` attributes in markup. Setting `element.style` is fine.
 - Follow this pattern: `connectedCallback` renders, `disconnectedCallback` cleans up

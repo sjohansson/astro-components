@@ -56,9 +56,14 @@ describe("version note integration", () => {
     // biome-ignore lint/suspicious/noExplicitAny: partial Astro hook context
     (integration.hooks["astro:routes:resolved"] as any)({ routes });
 
-    const transform = updateConfig.mock.calls[0]?.[0].vite.plugins[1].transform;
-    const run = (path: string, ssr = true) => transform("code", resolve(path).replaceAll("\\", "/"), { ssr })?.code;
-    expect(run("node_modules/starlight/index.astro")).toBe(`import "${STYLES_ID}";code`);
+    const plugins: Plugin[] = updateConfig.mock.calls.flatMap(([update]) => update.vite.plugins);
+    // biome-ignore lint/suspicious/noExplicitAny: the hooks are plain functions here
+    const plugin = plugins.find((candidate) => candidate.transform) as any;
+    const run = (path: string, ssr = true) =>
+      plugin.transform("code", resolve(path).replaceAll("\\", "/"), { ssr })?.code;
+    const code = run("node_modules/starlight/index.astro");
+    const id = /^import "(.+)";code$/.exec(code)?.[1];
+    expect(plugin.load(plugin.resolveId(id))).toBe(`import "${STYLES_ID}";`);
     expect(run("node_modules/starlight/index.astro", false)).toBeUndefined();
     expect(run("node_modules/starlight/data.js")).toBeUndefined();
     expect(run("site/src/pages/index.astro")).toBeUndefined();

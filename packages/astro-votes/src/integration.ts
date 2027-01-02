@@ -1,4 +1,5 @@
 import type { AstroIntegration } from "astro";
+import { pageStyles } from "../../../shared/astro/page-styles";
 import { VOTE_BUTTONS_STYLES } from "./styles";
 import type { BuiltInTransport } from "./transport";
 import { DEFAULT_EVENT_NAME } from "./wire";
@@ -55,6 +56,7 @@ export function clientScript(options: VotesOptions = {}): string {
 export default function votesIntegration(options: VotesOptions = {}): AstroIntegration {
   const transport = options.transport ?? "umami";
   const styles = options.styles ?? true;
+  const pageStylesheet = pageStyles("astro-votes", `import "${STYLES_ID}";`);
   if (transport !== "umami" && transport !== "none") {
     throw new Error(`[@sjohansson/astro-votes] Unknown transport "${String(transport)}". Use "umami" or "none".`);
   }
@@ -65,7 +67,7 @@ export default function votesIntegration(options: VotesOptions = {}): AstroInteg
   return {
     name: "@sjohansson/astro-votes",
     hooks: {
-      "astro:config:setup": ({ injectScript, updateConfig, logger }) => {
+      "astro:config:setup": ({ config, injectScript, updateConfig, logger }) => {
         if (styles) {
           updateConfig({
             vite: {
@@ -78,11 +80,12 @@ export default function votesIntegration(options: VotesOptions = {}): AstroInteg
               ],
             },
           });
-          injectScript("page-ssr", `import "${STYLES_ID}";`);
+          pageStylesheet.setup({ config, injectScript, updateConfig });
         }
         injectScript("page", clientScript(options));
         logger.debug(`Vote buttons registered with the ${transport} transport`);
       },
+      "astro:routes:resolved": pageStylesheet.routesResolved,
     },
   };
 }
