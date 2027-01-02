@@ -19,7 +19,7 @@ The same themes applied through data attributes, with the colors in the site's o
 
 ### [Starlight and Tailwind](./starlight-tailwind)
 
-The update notice in a Starlight site with Tailwind 4, and on a page with Tailwind only.
+The update notice and the version note in a Starlight site with Tailwind 4, and the notice on a page with Tailwind only.
 
 ## Running Examples
 

@@ -1,0 +1,9 @@
+---
+import Default from "@astrojs/starlight/components/Footer.astro";
+import { versionNoteHTML } from "@sjohansson/astro-version-note";
+import { getBuildInfo } from "@sjohansson/astro-version-note/build-info";
+---
+
+<Default />
+<version-note id="site-version" set:html={versionNoteHTML(getBuildInfo())} />
+<button type="button" aria-controls="site-version" aria-expanded="false">Version</button>

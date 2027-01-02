@@ -25,7 +25,7 @@ examples/
   basic-usage/           # Example Astro site using all packages
   theming-showcase/      # Theme toggle showcase (inline colors)
   theming-showcase-attributes/ # Theme toggle showcase (data attributes, own CSS)
-  starlight-tailwind/    # Update notice with Starlight and Tailwind 4
+  starlight-tailwind/    # Update notice and version note with Starlight and Tailwind 4
 .changeset/              # Changesets config (versioning & publishing)
 .github/workflows/       # CI/CD (GitHub Actions)
 .github/actions/         # Composite actions shared by the workflows
