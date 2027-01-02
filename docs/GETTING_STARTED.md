@@ -223,6 +223,7 @@ Recommended extensions are listed in `.vscode/extensions.json`. Install them for
   - Build verification
 
 - **Release** (`.github/workflows/release.yml`): Runs on push to main
+  - Runs Biome, the type check and the tests, and stops if one fails
   - Creates version PRs with Changesets
   - Publishes to npm when version PR is merged
 
