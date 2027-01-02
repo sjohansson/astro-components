@@ -73,6 +73,15 @@ describe("<update-notice>", () => {
     expect(element.querySelector("b")).toBeNull();
   });
 
+  it("adds its styles once, and not when asked not to", () => {
+    expect(document.adoptedStyleSheets).toHaveLength(1);
+    vi.spyOn(customElements, "get").mockReturnValue(undefined);
+    const define = vi.spyOn(customElements, "define").mockImplementation(() => {});
+    registerUpdateNotice({ styles: false });
+    expect(define).toHaveBeenCalledTimes(1);
+    expect(document.adoptedStyleSheets).toHaveLength(1);
+  });
+
   it("stops listening once removed", async () => {
     const { element } = mount();
     element.remove();

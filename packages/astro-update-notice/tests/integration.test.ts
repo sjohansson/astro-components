@@ -41,9 +41,9 @@ describe("update notice integration", () => {
     expect(setup(options, { base: "/docs/" }).check).toEqual(expected);
   });
 
-  it("bundles the styles unless asked not to", () => {
-    expect(setup().script("page-ssr")).toBe('import "@sjohansson/astro-update-notice/styles.css";');
-    expect(setup({ styles: false }).script("page-ssr")).toBeUndefined();
+  it.each(["build", "dev"])("leaves the styles out when asked to in %s", (command) => {
+    expect(setup({}, { command }).script("page")).toContain("registerUpdateNotice();");
+    expect(setup({ styles: false }, { command }).script("page")).toContain("registerUpdateNotice({ styles: false });");
   });
 
   it("only registers the element in dev", () => {

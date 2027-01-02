@@ -13,8 +13,7 @@
     "./integration": {
       "types": "./dist/integration.d.ts",
       "import": "./dist/integration.js"
-    },
-    "./styles.css": "./dist/styles.css"
+    }
   },
   "files": [
     "dist"
@@ -50,7 +49,5 @@
   "peerDependencies": {
     "astro": "^5.0.0 || ^6.0.0 || ^7.0.0"
   },
-  "sideEffects": [
-    "./dist/styles.css"
-  ]
+  "sideEffects": false
 }

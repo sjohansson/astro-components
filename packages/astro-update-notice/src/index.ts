@@ -7,4 +7,9 @@ export {
   type UpdateCheck,
   type UpdateCheckOptions,
 } from "./check";
-export { DEFAULT_LABELS, registerUpdateNotice, UpdateNoticeElement } from "./update-notice";
+export {
+  DEFAULT_LABELS,
+  type RegisterUpdateNoticeOptions,
+  registerUpdateNotice,
+  UpdateNoticeElement,
+} from "./update-notice";

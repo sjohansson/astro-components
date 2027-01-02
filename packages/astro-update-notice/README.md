@@ -27,10 +27,32 @@ export default defineConfig({
 });
 ```
 
-Put the element in your layout:
+Put the element in your layout. It brings its own styles, also next to Tailwind:
 
 ```astro
 <update-notice></update-notice>
+```
+
+### Starlight
+
+Starlight has no layout to edit, so add the element to one of its components. `SkipLink` is the first one in `<body>`:
+
+```astro
+---
+// src/components/SkipLink.astro
+import Default from "@astrojs/starlight/components/SkipLink.astro";
+---
+
+<Default />
+<update-notice></update-notice>
+```
+
+```js
+// astro.config.mjs
+starlight({
+  title: "My docs",
+  components: { SkipLink: "./src/components/SkipLink.astro" },
+});
 ```
 
 There is nothing to see in `astro dev`, where no check runs. Add `open` to look at it: `<update-notice open>`.
@@ -57,7 +79,7 @@ The notice means "different", not "newer", so going back to an earlier deploy sh
 | `version`            | Version of this build. The notice shows when it differs                          | new for every build |
 | `interval`           | Milliseconds between checks while visible. `0`: only when the visitor comes back | `900000`            |
 | `reloadOnNavigation` | Load the next `<ClientRouter />` page in full once there is an update            | `true`              |
-| `styles`             | Bundle the default styles into every page                                        | `true`              |
+| `styles`             | Add the default styles to every page                                             | `true`              |
 
 By default every build counts as a new version, also a nightly rebuild of the same code. To count only new commits, pass
 the commit, for example with
@@ -105,13 +127,13 @@ Leave the element out and listen for the event, fired once on `document`:
 ```
 
 Without the integration, write the version file in your build and call `startUpdateCheck({ version, url })` yourself. Add
-`registerUpdateNotice()` and `import "@sjohansson/astro-update-notice/styles.css"` if you use the element.
+`registerUpdateNotice()` if you use the element.
 
 | Export                      | Description                                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `startUpdateCheck(options)` | Starts checking. Takes `version`, `url`, `interval` and `reloadOnNavigation`. Returns `{ check, stop }` |
 | `getAvailableUpdate()`      | `{ current, latest }` once an update is found                                                           |
-| `registerUpdateNotice()`    | Defines `<update-notice>`                                                                               |
+| `registerUpdateNotice()`    | Defines `<update-notice>` and adds its styles, unless given `{ styles: false }`                         |
 | `UpdateNoticeElement`       | The element class                                                                                       |
 | `UPDATE_AVAILABLE_EVENT`    | `"update-available"`                                                                                    |
 | `DEFAULT_INTERVAL`          | `900000`                                                                                                |
@@ -119,8 +141,8 @@ Without the integration, write the version file in your build and call `startUpd
 
 ## Styling
 
-The default styles sit in the `update-notice` cascade layer and inside `:where()`, so any unlayered rule of your site
-wins. With Tailwind 4, declare the layer first: `@layer update-notice;` before `@import "tailwindcss";`.
+There is nothing to import and no cascade layer to declare, with or without Tailwind and Starlight. Resets do not reach
+the notice. Set these properties on `update-notice`, `:root` or any other element around it:
 
 | Property                     | Default             |
 | ---------------------------- | ------------------- |
@@ -131,8 +153,24 @@ wins. With Tailwind 4, declare the layer first: `@layer update-notice;` before `
 | `--update-notice-offset`     | `1rem`              |
 | `--update-notice-z-index`    | `1000`              |
 
-Classes: `.update-notice`, `.update-notice__message`, `.update-notice__reload`, `.update-notice__dismiss`. The notice is
-dark on light and dark pages alike.
+The notice is dark on light and dark pages alike. To have it follow Starlight's theme, use its colors:
+
+```css
+:root {
+  --update-notice-background: var(--sl-color-bg-nav);
+  --update-notice-color: var(--sl-color-text);
+  --update-notice-border: 1px solid var(--sl-color-hairline-light);
+}
+```
+
+With Tailwind 4, utilities on the element set the properties and the position:
+
+```astro
+<update-notice class="right-auto left-4 [--update-notice-background:var(--color-indigo-700)]"></update-notice>
+```
+
+For anything else, write a rule for `.update-notice`, `.update-notice__message`, `.update-notice__reload` or
+`.update-notice__dismiss`. Keep it out of cascade layers, or the default wins.
 
 To write your own, pass `styles: false`. Hide the closed notice without `display: none`, or screen readers will not
 announce it.

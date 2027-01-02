@@ -25,6 +25,7 @@ examples/
   basic-usage/           # Example Astro site using all packages
   theming-showcase/      # Theme toggle showcase (inline colors)
   theming-showcase-attributes/ # Theme toggle showcase (data attributes, own CSS)
+  starlight-tailwind/    # Update notice with Starlight and Tailwind 4
 .changeset/              # Changesets config (versioning & publishing)
 .github/workflows/       # CI/CD (GitHub Actions)
 .github/actions/         # Composite actions shared by the workflows
@@ -94,7 +95,9 @@ Notice for visitors with an open tab when a new version of the site is live. Ren
 
 - **Component type:** Web Component (custom element, Light DOM) plus an Astro integration
 - **Peer deps:** `astro ^5 || ^6 || ^7`
-- **Exports:** `.` (element, register fn, `startUpdateCheck`, `getAvailableUpdate`), `./integration`, `./styles.css`
+- **Exports:** `.` (element, register fn, `startUpdateCheck`, `getAvailableUpdate`), `./integration`
+- **Styles:** the element adds them to `document.adoptedStyleSheets`, because a stylesheet injected with `page-ssr` does
+  not reach Starlight pages. `src/styles.ts` explains the cascade; `e2e/starlight-tailwind` guards it.
 - **Version:** the integration puts the same version in the page script and in `update-notice.json`, written in
   `astro:build:done`. Pages compare the two. In dev only the element is registered.
 - **Router:** once an update is found, `astro:before-preparation` is cancelled, which makes `<ClientRouter />` load the page
