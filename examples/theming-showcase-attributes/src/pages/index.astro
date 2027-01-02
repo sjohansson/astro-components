@@ -1,10 +1,5 @@
 ---
-import { allBundledThemes, defaultThemes } from "@sjohansson/astro-theme-toggle";
 import Layout from "../layouts/Layout.astro";
-
-// Offer every bundled theme. Because tokens.css keys the baseline palette on
-// `data-theme-scheme`, even families we never enumerate in CSS still render.
-const allThemesJson = JSON.stringify([...defaultThemes, ...allBundledThemes]);
 
 const tokensSnippet = `/* tokens.css — every theme gets a palette from its scheme */
 [data-theme-scheme="light"] {
@@ -37,6 +32,7 @@ export default defineConfig({
   integrations: [
     themeToggle({
       injectScript: true,        // FOUC: replay attrs before paint
+      themes: ['default', 'kawaii', 'less-is-more', 'seventies'],
       applyMode: 'attribute',    // set data-theme*, no inline colors
       attributeName: 'data-theme',
     }),
@@ -61,7 +57,6 @@ export default defineConfig({
           <a class="nav-link" href="/simple">Simple toggle →</a>
           <theme-controller
             id="controller"
-            themes={allThemesJson}
             preset="full"
             apply-mode="attribute"
             expand-direction="vertical"

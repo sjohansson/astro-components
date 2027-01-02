@@ -11,6 +11,7 @@ export {
   generateThemeInitScript,
   generateThemeStylesheet,
   getFamilyIds,
+  getRegisteredThemes,
   groupByFamily,
   initTheme,
   kawaiiThemes,
@@ -18,6 +19,7 @@ export {
   registerAll,
   registerThemeController,
   registerThemePreview,
+  registerThemes,
   registerThemeToggle,
   resolveAxes,
   resolveTheme,
@@ -52,3 +54,4 @@ export type {
   ThemeSchemeSetting,
   ToggleApplyMode,
 } from "../types";
+export type { BundledThemeFamily, ThemeToggleOptions } from "./integration";

@@ -1,6 +1,6 @@
 import { adoptStyles } from "../../../../shared/dom/adopt-styles";
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
-import { applyThemeColors, clearThemeColors, parseThemes, themeColorValues } from "../theme-config";
+import { applyThemeColors, clearThemeColors, themeColorValues } from "../theme-config";
 import type {
   ThemeApplyMode,
   ThemeChangeDetail,
@@ -15,9 +15,10 @@ import { oneOf, ThemeSelection } from "./controller-selection";
 import { CONTROLLER_STYLES } from "./controller-styles";
 import { RootAttributes, toAttributeName } from "./root-attributes";
 import { announceThemeChange, applyScheme, onChoiceInOtherTab, THEME_CHANGE_EVENT } from "./shared-state";
-import { removeStored, writeStored } from "./storage";
+import { readStored, removeStored, writeStored } from "./storage";
 import { applySchemeToThemeColor, ThemeColorMeta } from "./theme-color-meta";
 import { STORED_COLORS_KEY, type StoredThemeColors } from "./theme-init";
+import { awaitsThemes, onThemesRegistered, themesFor } from "./theme-registry";
 
 /**
  * <theme-controller> — Multi-theme selector with family and variant support.
@@ -48,7 +49,8 @@ import { STORED_COLORS_KEY, type StoredThemeColors } from "./theme-init";
  *   (default: 'auto'). Where the label sits relative to the icon when
  *   `show-labels` is enabled. 'auto' = 'below' in horizontal expand, 'right'
  *   in vertical expand.
- * @attr {string} themes - JSON string of ThemeConfig[]
+ * @attr {string} themes - JSON string of ThemeConfig[], in place of the themes from `registerThemes()`
+ * @attr {string} families - Ids of the families to offer, separated by spaces, in that order
  * @attr {string} labels - JSON string of ThemeControllerLabels, to translate the menu
  * @attr {string} family - Restrict to a single family by id (variant-only UI)
  * @attr {string} apply-mode - 'inline' | 'attribute' | 'both' (default: 'inline').
@@ -83,6 +85,8 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   /** Media queries we hold `change` listeners on, kept so they can be released. */
   private mediaQueries: MediaQueryList[] = [];
   private stopOtherTabs: (() => void) | undefined;
+  private stopRegistry: (() => void) | undefined;
+  private rootClasses: string[] = [];
   private readonly rootAttributes = new RootAttributes();
   private readonly themeColorMeta = new ThemeColorMeta();
 
@@ -95,6 +99,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       "show-labels",
       "label-position",
       "themes",
+      "families",
       "labels",
       "family",
       "apply-mode",
@@ -114,12 +119,15 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     document.addEventListener("astro:after-swap", this.reinit);
     document.addEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
     this.stopOtherTabs = onChoiceInOtherTab(this.reinit);
+    this.stopRegistry = onThemesRegistered(this.update);
     this.ready = true;
   }
 
   disconnectedCallback(): void {
     this.ready = false;
     this.stopOtherTabs?.();
+    this.stopRegistry?.();
+    window.removeEventListener("load", this.update);
     this.themeColorMeta.set(undefined);
     this.isOpen = false;
     document.removeEventListener("astro:after-swap", this.reinit);
@@ -137,9 +145,13 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   }
 
   attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
-    if (!this.ready || oldValue === newValue) {
-      return;
+    if (this.ready && oldValue !== newValue) {
+      this.update();
     }
+  }
+
+  /** Start over with the current attributes and themes. */
+  private readonly update = (): void => {
     const focused = this.contains(document.activeElement) ? this.controlKey(document.activeElement) : undefined;
     this.configure();
     this.render();
@@ -154,7 +166,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     if (focused) {
       [...this.querySelectorAll("button")].find((btn) => this.controlKey(btn) === focused)?.focus();
     }
-  }
+  };
 
   /** Tells one button of this element from another across renders. */
   private controlKey(control: Element | null): string {
@@ -164,12 +176,12 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   // ── Configuration ──
 
   private configure(): void {
-    const themes = parseThemes(this.getAttribute("themes"));
-    const family = this.getAttribute("family");
-    this.selection.configure(
-      family ? themes.filter((theme) => (theme.family ?? theme.id) === family) : themes,
-      this.getAttribute("preset"),
-    );
+    this.selection.configure(themesFor(this), this.getAttribute("preset"));
+  }
+
+  /** The themes that the page needs are still to be registered. */
+  private get isWaiting(): boolean {
+    return awaitsThemes(this, readStored("theme-family"));
   }
 
   private get expandDirection(): string {
@@ -205,7 +217,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   /** Apply, remember and announce a selection made by the visitor or through the public API. */
   private commitSelection(): void {
     this.applyCurrentSelection();
-    this.selection.store();
+    this.selection.store({ family: !this.isWaiting });
     const { scheme, contrast, variation, family } = this.selection;
     announceThemeChange({ source: this, scheme, contrast, variation, family });
   }
@@ -226,28 +238,34 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     const resolvedId = config?.id ?? "light";
     const familyId = config?.family ?? config?.id ?? this.selection.family;
 
-    // Classes (always set, every mode)
-    for (const t of this.selection.themes) {
-      root.classList.remove(`theme-${t.id}`);
-    }
-    root.classList.add(`theme-${resolvedId}`);
-    applyScheme(effScheme);
-    applySchemeToThemeColor(this.selection.scheme);
-    this.themeColorMeta.set(this.hasAttribute("theme-color") ? config?.colors.background.primary : undefined);
-    for (const fam of this.selection.families) {
-      root.classList.remove(`family-${fam.id}`);
-    }
-    if (familyId) {
-      root.classList.add(`family-${familyId}`);
-    }
-
     const mode = this.applyMode;
 
+    applyScheme(effScheme);
+    applySchemeToThemeColor(this.selection.scheme);
     // `.dark` follows along so class-based dark styles match, except in pure
     // attribute mode, which leaves that class to the site.
     if (mode !== "attribute") {
       root.classList.toggle("dark", effScheme === "dark");
     }
+    this.updateTriggerIcon(effScheme);
+    this.updateActiveStates();
+
+    // The init script has put the stored theme on the page. Leave that, and what is stored for the next page, until
+    // the themes are there. If they never come, the page falls back to the themes it has.
+    if (this.isWaiting) {
+      window.addEventListener("load", this.update, { once: true });
+      return;
+    }
+
+    // Its own last classes too: those themes may not be in the list any more.
+    root.classList.remove(
+      ...this.rootClasses,
+      ...this.selection.themes.map(({ id }) => `theme-${id}`),
+      ...this.selection.families.map(({ id }) => `family-${id}`),
+    );
+    this.rootClasses = [`theme-${resolvedId}`, ...(familyId ? [`family-${familyId}`] : [])];
+    root.classList.add(...this.rootClasses);
+    this.themeColorMeta.set(this.hasAttribute("theme-color") ? config?.colors.background.primary : undefined);
 
     // Inline custom properties — cleared in pure attribute mode so stale inline
     // vars don't beat attribute-driven CSS.
@@ -278,9 +296,6 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
     } else {
       this.rootAttributes.remove();
     }
-
-    this.updateTriggerIcon(effScheme);
-    this.updateActiveStates();
   }
 
   /** Show the trigger glyph for the active scheme, or the system glyph when fully system. */

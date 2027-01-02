@@ -60,8 +60,11 @@ export class ThemeSelection {
     this.variation = this.knowsVariation(variation) ? variation : "normal";
   }
 
-  store(): void {
-    writeStored("theme-family", this.family);
+  /** Remember the choice. Without `family`, a stored family stays. */
+  store({ family }: { family: boolean }): void {
+    if (family) {
+      writeStored("theme-family", this.family);
+    }
     writeStored("theme-contrast", this.contrast);
     writeStored("theme-variation", this.variation);
     writeSchemeSetting(this.scheme);

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ThemeToggleOptions } from "../src/astro/integration";
 import themeToggleIntegration from "../src/astro/integration";
+import { defaultThemes } from "../src/theme-config";
+import type { ThemeConfig } from "../src/types";
 
 /** Minimal stand-in for Astro's integration logger. */
 function fakeLogger() {
@@ -96,5 +98,44 @@ describe("ThemeToggle Astro Integration hooks", () => {
     (themeToggleIntegration().hooks["astro:config:done"] as any)({ logger, config: { base: "/docs" } });
     expect(logger.info).toHaveBeenCalledWith("Theme Toggle integration configured");
     expect(logger.debug).toHaveBeenCalledWith("Config base: /docs");
+  });
+});
+
+describe("the themes option", () => {
+  const custom = { ...(defaultThemes[0] as ThemeConfig), id: "mine", family: "mine", label: "</script>" };
+
+  it("registers the named families and the custom themes in order, and imports nothing else", () => {
+    const { injectScript, script } = runSetup({ themes: ["kawaii", custom, "default"] });
+    expect(injectScript).toHaveBeenCalledTimes(1);
+    expect(injectScript.mock.calls[0]?.[0]).toBe("page");
+    expect(script).toContain('import { kawaiiThemes } from "@sjohansson/astro-theme-toggle/themes/kawaii";');
+    expect(script).toMatch(/registerThemes\(\[\.\.\.kawaiiThemes, \{"id":"mine".*\}, \.\.\.defaultThemes\]\);$/);
+    expect(script).not.toContain("seventies");
+    expect(script).not.toContain("</script>");
+  });
+
+  it("names every bundled family with an export that exists", async () => {
+    const { script } = runSetup({ themes: ["default", "kawaii", "less-is-more", "seventies"] });
+    const exported = { ...(await import("../src/core")), ...(await import("../src/themes")) };
+    const names = [...(script ?? "").matchAll(/\.\.\.(\w+)/g)].map(([, name]) => name);
+    expect(names).toHaveLength(4);
+    for (const name of names) {
+      expect(exported).toHaveProperty(name as string);
+    }
+  });
+
+  it.each([
+    [
+      "an unknown name",
+      "kawai",
+      /"kawai", which is not a bundled family. Use default, kawaii, less-is-more, seventies/,
+    ],
+    ["a list", [custom], /Spread a list/],
+    ["a theme without an id", { ...custom, id: "" }, /needs an `id`/],
+    ["a theme without a scheme", { ...custom, scheme: undefined }, /\("mine"\) needs `scheme/],
+    ["a theme without colors", { ...custom, colors: undefined }, /all of the colors/],
+    ["a theme with a missing color", { ...custom, colors: { ...custom.colors, semantic: {} } }, /all of the colors/],
+  ])("fails the build for %s", (_case, theme, message) => {
+    expect(() => themeToggleIntegration({ themes: ["default", theme as ThemeConfig] })).toThrow(message);
   });
 });

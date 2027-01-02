@@ -268,7 +268,9 @@ export interface ThemeControllerProps {
    * @default 'basic'
    */
   preset?: ThemePreset | Array<ThemeAxis | ThemeCategory>;
-  /** Custom theme configurations (replaces defaults when provided) */
+  /** Ids of the families to offer, separated by spaces, in that order. */
+  families?: string;
+  /** Themes for this element, in place of the registered themes and the defaults. */
   themes?: ThemeConfig[];
   /**
    * How to reflect the active theme on `<html>`.

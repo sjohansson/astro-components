@@ -78,18 +78,19 @@ property there, so scrollbars, form controls, and `light-dark()` in your CSS fol
 
 ## `<theme-controller>`
 
-A button that opens a menu. Without `themes` it has light, dark, and a high contrast version of each.
+A button that opens a menu. It starts with light, dark, and a high contrast version of each. Name the themes to offer in
+the integration, and register the element:
+
+```js
+// astro.config.mjs
+themeToggle({
+  injectScript: true,
+  themes: ["default", "kawaii", "less-is-more", "seventies"],
+});
+```
 
 ```astro
----
-import { allBundledThemes, defaultThemes } from "@sjohansson/astro-theme-toggle";
----
-
-<theme-controller
-  preset="full"
-  show-labels
-  themes={JSON.stringify([...defaultThemes, ...allBundledThemes])}
-></theme-controller>
+<theme-controller preset="full" show-labels></theme-controller>
 
 <script>
   import { registerThemeController } from "@sjohansson/astro-theme-toggle";
@@ -97,21 +98,33 @@ import { allBundledThemes, defaultThemes } from "@sjohansson/astro-theme-toggle"
 </script>
 ```
 
-| Attribute              | Values                                                                           | Default        |
-| ---------------------- | -------------------------------------------------------------------------------- | -------------- |
-| `preset`               | `basic`, `accessible`, or `full`. [See below](#scheme-contrast-and-color-vision) | `basic`        |
-| `themes`               | JSON array of [themes](#custom-themes)                                           | light and dark |
-| `family`               | id of one theme family, to offer only that                                       | all            |
-| `show-labels`          | text next to the icons when present                                              | absent         |
-| `label-position`       | `auto`, `below`, `above`, `right`, or `left`                                     | `auto`         |
-| `labels`               | JSON object with [translations](#translating-the-text)                           | English        |
-| `expand-direction`     | `auto`, `vertical`, or `horizontal`. `auto` is vertical above 768 px             | `auto`         |
-| `expand-side`          | `auto`, `start` (above or left), or `end`                                        | `auto`         |
-| `sections-direction`   | `auto`, `vertical`, or `horizontal`                                              | `auto`         |
-| `apply-mode`           | `inline`, `attribute`, or `both`                                                 | `inline`       |
-| `attribute-name`       | name of the data attribute                                                       | `data-theme`   |
-| `attribute-companions` | `false` to set only the one attribute                                            | `true`         |
-| `theme-color`          | color the browser like the theme when present. [See below](#browser-color)       | absent         |
+The themes load from a script that the browser caches, and the build leaves out the families you do not name. `themes`
+also takes [themes of your own](#custom-themes). Without the integration, register them in a script, before the element:
+
+```ts
+import { registerThemeController, registerThemes } from "@sjohansson/astro-theme-toggle/core";
+import { kawaiiThemes } from "@sjohansson/astro-theme-toggle/themes/kawaii";
+
+registerThemes(kawaiiThemes);
+registerThemeController();
+```
+
+| Attribute              | Values                                                                           | Default      |
+| ---------------------- | -------------------------------------------------------------------------------- | ------------ |
+| `preset`               | `basic`, `accessible`, or `full`. [See below](#scheme-contrast-and-color-vision) | `basic`      |
+| `families`             | ids of the theme families to offer, separated by spaces, in that order           | all          |
+| `themes`               | JSON array of themes for this element, in place of the registered ones           | registered   |
+| `family`               | id of one theme family, to offer only that                                       | all          |
+| `show-labels`          | text next to the icons when present                                              | absent       |
+| `label-position`       | `auto`, `below`, `above`, `right`, or `left`                                     | `auto`       |
+| `labels`               | JSON object with [translations](#translating-the-text)                           | English      |
+| `expand-direction`     | `auto`, `vertical`, or `horizontal`. `auto` is vertical above 768 px             | `auto`       |
+| `expand-side`          | `auto`, `start` (above or left), or `end`                                        | `auto`       |
+| `sections-direction`   | `auto`, `vertical`, or `horizontal`                                              | `auto`       |
+| `apply-mode`           | `inline`, `attribute`, or `both`                                                 | `inline`     |
+| `attribute-name`       | name of the data attribute                                                       | `data-theme` |
+| `attribute-companions` | `false` to set only the one attribute                                            | `true`       |
+| `theme-color`          | color the browser like the theme when present. [See below](#browser-color)       | absent       |
 
 From a script: `setFamily(id)`, `setScheme("system" | "light" | "dark")`, `setContrast("system" | "normal" | "more")`,
 `setVariation(id)`, `getThemes()`, and `getFamilies()`.
@@ -230,12 +243,13 @@ const custom = generateThemeStylesheet(defaultThemes, "data-color-mode");
 
 Shows the colors of each theme, for a style guide. The section itself follows the active theme.
 
-| Attribute | Values                                                           | Default        |
-| --------- | ---------------------------------------------------------------- | -------------- |
-| `theme`   | id of one theme, or `all`                                        | `all`          |
-| `family`  | id of one family                                                 | all            |
-| `preset`  | leave out themes that the same preset of the controller does not | none           |
-| `themes`  | JSON array of themes                                             | light and dark |
+| Attribute  | Values                                                           | Default    |
+| ---------- | ---------------------------------------------------------------- | ---------- |
+| `theme`    | id of one theme, or `all`                                        | `all`      |
+| `family`   | id of one family                                                 | all        |
+| `families` | ids of several families, separated by spaces, in that order      | all        |
+| `preset`   | leave out themes that the same preset of the controller does not | none       |
+| `themes`   | JSON array of themes, in place of the registered ones            | registered |
 
 ## Using both, and reacting to changes
 
@@ -321,11 +335,12 @@ the same string that is injected: `themeInitScript`, or `generateThemeInitScript
 | Option                | Description                                          | Default        |
 | --------------------- | ---------------------------------------------------- | -------------- |
 | `injectScript`        | Add the script to every page                         | `false`        |
+| `themes`              | Names of bundled families, and themes of your own    | `[]`           |
 | `applyMode`           | `inline`, `attribute`, or `both`. Match `apply-mode` | `"inline"`     |
 | `attributeName`       | Match `attribute-name`                               | `"data-theme"` |
 | `attributeCompanions` | Match `attribute-companions`                         | `true`         |
 
-The integration only adds the script. It does not register the elements.
+The integration does not register the elements.
 
 ## Translating the text
 
@@ -361,11 +376,11 @@ Theme names come from `label` and `familyLabel` in your theme configurations.
 
 ## Custom themes
 
-```astro
----
+```ts
+// src/themes.ts
 import type { ThemeConfig } from "@sjohansson/astro-theme-toggle";
 
-const themes: ThemeConfig[] = [
+export const forestThemes: ThemeConfig[] = [
   {
     id: "forest-light",
     family: "forest",
@@ -405,10 +420,17 @@ const themes: ThemeConfig[] = [
   },
   // forest-dark, with the same family and scheme: "dark"
 ];
----
-
-<theme-controller themes={JSON.stringify(themes)}></theme-controller>
 ```
+
+```js
+// astro.config.mjs
+import { forestThemes } from "./src/themes.ts";
+
+themeToggle({ injectScript: true, themes: ["default", ...forestThemes] });
+```
+
+To give one element a list of its own, pass it as JSON: `themes={JSON.stringify(forestThemes)}`. That puts the themes in
+the HTML of each page.
 
 Give each family a light and a dark theme. Add `contrast: "more"` or `variation: "protanopia"` to a theme that is made for
 high contrast or for a type of color vision. `allBundledThemes` has three families to start from: `kawaiiThemes`,

@@ -40,7 +40,7 @@ describe("<theme-preview> registration", () => {
   });
 
   it("observes its filter attributes", () => {
-    expect(ThemePreviewElement.observedAttributes).toEqual(["preset", "family", "theme", "themes"]);
+    expect(ThemePreviewElement.observedAttributes).toEqual(["preset", "family", "families", "theme", "themes"]);
   });
 });
 

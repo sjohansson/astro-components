@@ -5,6 +5,7 @@ export default defineConfig({
   integrations: [
     themeToggle({
       injectScript: true,
+      themes: ["default", "kawaii", "less-is-more", "seventies"],
     }),
   ],
 });
