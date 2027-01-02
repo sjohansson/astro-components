@@ -14,6 +14,7 @@ packages/
   astro-reactflow/       # React Flow diagram integration (@sjohansson/astro-reactflow)
   astro-theme-toggle/    # Theme toggle Web Components    (@sjohansson/astro-theme-toggle)
   astro-version-note/    # Version note Web Component     (@sjohansson/astro-version-note)
+  astro-update-notice/   # Deploy notice Web Component   (@sjohansson/astro-update-notice)
   astro-votes/           # Like/dislike Web Component     (@sjohansson/astro-votes)
   astro-umami/           # Umami tracker + event relay    (@sjohansson/astro-umami)
   astro-plausible/       # Plausible tracker + event relay (@sjohansson/astro-plausible)
@@ -86,6 +87,18 @@ button whose `aria-controls` names its `id`.
   `./integration` (registers the element on every page)
 - **Attributes:** `id`, `open`, `version`, `built`, `locale`, `time-zone`, label attributes, `close-class`,
   `scroll-to-bottom`
+
+### `@sjohansson/astro-update-notice`
+
+Notice for visitors with an open tab when a new version of the site is live. Renders as `<update-notice>`.
+
+- **Component type:** Web Component (custom element, Light DOM) plus an Astro integration
+- **Peer deps:** `astro ^5 || ^6 || ^7`
+- **Exports:** `.` (element, register fn, `startUpdateCheck`, `getAvailableUpdate`), `./integration`, `./styles.css`
+- **Version:** the integration puts the same version in the page script and in `update-notice.json`, written in
+  `astro:build:done`. Pages compare the two. In dev only the element is registered.
+- **Router:** once an update is found, `astro:before-preparation` is cancelled, which makes `<ClientRouter />` load the page
+  in full. Not for `traverse`: the address has changed by then, so assigning a URL with a `#hash` would load nothing.
 
 ### `@sjohansson/astro-votes`
 

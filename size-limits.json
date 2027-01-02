@@ -25,6 +25,12 @@
     "load": 2550
   },
   {
+    "name": "Update notice",
+    "package": "astro-update-notice",
+    "code": "import { registerUpdateNotice, startUpdateCheck } from '@sjohansson/astro-update-notice'; import '@sjohansson/astro-update-notice/styles.css'; registerUpdateNotice(); startUpdateCheck({ version: 'x', url: '/update-notice.json' });",
+    "load": 2000
+  },
+  {
     "name": "Vote buttons",
     "package": "astro-votes",
     "code": "import { configureVotes, registerVoteButtons } from '@sjohansson/astro-votes'; configureVotes({ transport: 'umami' }); registerVoteButtons();",

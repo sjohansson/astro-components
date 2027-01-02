@@ -165,6 +165,7 @@ jobs:
         run: |
           test -d packages/astro-reactflow/dist
           test -d packages/astro-theme-toggle/dist
+          test -f packages/astro-update-notice/dist/styles.css
           test -d packages/astro-version-note/dist
           test -d packages/astro-votes/dist
           test -f packages/astro-umami/dist/templates/swa.mjs

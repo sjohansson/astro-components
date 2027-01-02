@@ -253,6 +253,9 @@ importers:
       '@sjohansson/astro-umami':
         specifier: workspace:*
         version: link:../../packages/astro-umami
+      '@sjohansson/astro-update-notice':
+        specifier: workspace:*
+        version: link:../../packages/astro-update-notice
       '@sjohansson/astro-version-note':
         specifier: workspace:*
         version: link:../../packages/astro-version-note
@@ -350,6 +353,12 @@ importers:
         version: 7.5.5(@types/node@26.6.12)(yaml@2.9.1)
 
   packages/astro-umami:
+    dependencies:
+      astro:
+        specifier: ^5.0.0 || ^6.0.0 || ^7.0.0
+        version: 7.5.5(@types/node@26.6.12)(yaml@2.9.1)
+
+  packages/astro-update-notice:
     dependencies:
       astro:
         specifier: ^5.0.0 || ^6.0.0 || ^7.0.0

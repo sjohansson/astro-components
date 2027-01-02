@@ -3,6 +3,7 @@ import plausible from "@sjohansson/astro-plausible/integration";
 import reactFlow from "@sjohansson/astro-reactflow/integration";
 import themeToggle from "@sjohansson/astro-theme-toggle/integration";
 import umami from "@sjohansson/astro-umami/integration";
+import updateNotice from "@sjohansson/astro-update-notice/integration";
 import versionNote from "@sjohansson/astro-version-note/integration";
 import votes from "@sjohansson/astro-votes/integration";
 import { defineConfig } from "astro/config";
@@ -17,6 +18,8 @@ export default defineConfig({
     }),
     // Registers <version-note> on every page
     versionNote(),
+    // Tells open tabs about a new deploy
+    updateNotice(),
     reactFlow({
       // Configure SSR handling for React Flow
       configureSsr: true,

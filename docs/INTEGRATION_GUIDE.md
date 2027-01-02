@@ -11,14 +11,15 @@ component.
 An integration is a line in `astro.config.mjs` that sets a package up for every page. They are optional, apart from
 where the table says you would have to do the same work yourself.
 
-| Package              | The integration                                          | Without it                                                  |
-| -------------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
-| `astro-theme-toggle` | Can add the script that applies the theme before paint   | Put `themeInitScript` in `<head>` yourself                  |
-| `astro-version-note` | Registers `<version-note>` and bundles its styles        | Call `registerVersionNote()`                                |
-| `astro-votes`        | Registers `<vote-buttons>` and sets where votes are sent | Call `configureVotes()` and `registerVoteButtons()`         |
-| `astro-reactflow`    | Adds `@astrojs/react` if missing and configures Vite     | Add `react()` and the Vite settings from the package README |
-| `astro-umami`        | Starts the Umami tracker on every page                   | Start the tracker from `@sjohansson/astro-umami/client`     |
-| `astro-plausible`    | Starts the Plausible tracker on every page               | Start the tracker from `@sjohansson/astro-plausible/client` |
+| Package               | The integration                                                                                 | Without it                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `astro-theme-toggle`  | Can add the script that applies the theme before paint                                          | Put `themeInitScript` in `<head>` yourself                  |
+| `astro-version-note`  | Registers `<version-note>` and bundles its styles                                               | Call `registerVersionNote()`                                |
+| `astro-update-notice` | Writes the build version, checks it from open pages, registers `<update-notice>` and its styles | Write the version file and call `startUpdateCheck()`        |
+| `astro-votes`         | Registers `<vote-buttons>` and sets where votes are sent                                        | Call `configureVotes()` and `registerVoteButtons()`         |
+| `astro-reactflow`     | Adds `@astrojs/react` if missing and configures Vite                                            | Add `react()` and the Vite settings from the package README |
+| `astro-umami`         | Starts the Umami tracker on every page                                                          | Start the tracker from `@sjohansson/astro-umami/client`     |
+| `astro-plausible`     | Starts the Plausible tracker on every page                                                      | Start the tracker from `@sjohansson/astro-plausible/client` |
 
 The theme toggle integration does not register its elements. Do that in a script, as below.
 
@@ -62,6 +63,22 @@ import { versionNoteHTML } from "@sjohansson/astro-version-note";
 <version-note id="site-version" set:html={versionNoteHTML({ version: "f61f9f0", built: new Date() })} />
 <button type="button" aria-controls="site-version" aria-expanded="false">Version</button>
 ```
+
+## Update notice
+
+```js
+import updateNotice from "@sjohansson/astro-update-notice/integration";
+
+export default defineConfig({
+  integrations: [updateNotice()],
+});
+```
+
+```astro
+<update-notice></update-notice>
+```
+
+Put it in your layout, so it is on every page.
 
 ## Vote buttons
 

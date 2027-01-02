@@ -14,6 +14,7 @@
     "@sjohansson/astro-reactflow": "workspace:*",
     "@sjohansson/astro-theme-toggle": "workspace:*",
     "@sjohansson/astro-umami": "workspace:*",
+    "@sjohansson/astro-update-notice": "workspace:*",
     "@sjohansson/astro-version-note": "workspace:*",
     "@sjohansson/astro-votes": "workspace:*",
     "@xyflow/react": "^13.0.3",
