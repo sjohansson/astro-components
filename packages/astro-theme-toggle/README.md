@@ -42,12 +42,9 @@ Write the element in a page or layout, and register it in a script:
 </script>
 ```
 
-Use the class that it sets on `<html>` in your CSS. `color-scheme` makes scrollbars and form controls follow along:
+Use the class that it sets on `<html>` in your CSS:
 
 ```css
-.scheme-dark {
-  color-scheme: dark;
-}
 .scheme-dark body {
   background: #111;
   color: #eee;
@@ -61,7 +58,8 @@ The other elements are registered with `registerThemeController()` and `register
 
 ## `<theme-toggle>`
 
-Sets `.dark` on `<html>` when dark, and `scheme-light` or `scheme-dark`. It follows the OS until the visitor clicks it.
+Sets `.dark` on `<html>` when dark, and `scheme-light` or `scheme-dark`. Both elements also set the `color-scheme`
+property there, so scrollbars, form controls, and `light-dark()` in your CSS follow the theme. It follows the OS until the visitor clicks it.
 
 | Attribute              | Values                          | Default        |
 | ---------------------- | ------------------------------- | -------------- |
@@ -113,6 +111,7 @@ import { allBundledThemes, defaultThemes } from "@sjohansson/astro-theme-toggle"
 | `apply-mode`           | `inline`, `attribute`, or `both`                                                 | `inline`       |
 | `attribute-name`       | name of the data attribute                                                       | `data-theme`   |
 | `attribute-companions` | `false` to set only the one attribute                                            | `true`         |
+| `theme-color`          | color the browser like the theme when present. [See below](#browser-color)       | absent         |
 
 From a script: `setFamily(id)`, `setScheme("system" | "light" | "dark")`, `setContrast("system" | "normal" | "more")`,
 `setVariation(id)`, `getThemes()`, and `getFamilies()`.
@@ -134,7 +133,7 @@ They are listed under [CSS custom properties](#css-custom-properties).
 
 ### Styling with data attributes
 
-With `apply-mode="attribute"` it sets no colors. It describes the theme with attributes on `<html>`, and the colors are
+With `apply-mode="attribute"` it sets no colors, only `color-scheme`. It describes the theme with attributes on `<html>`, and the colors are
 yours:
 
 ```html
@@ -154,7 +153,7 @@ yours:
 
 /* any dark theme */
 [data-theme-scheme="dark"] {
-  color-scheme: dark;
+  --my-bg: #111;
 }
 
 /* any high contrast theme */
@@ -229,7 +228,7 @@ const custom = generateThemeStylesheet(defaultThemes, "data-color-mode");
 
 ## `<theme-preview>`
 
-Shows the colors of each theme, for a style guide.
+Shows the colors of each theme, for a style guide. The section itself follows the active theme.
 
 | Attribute | Values                                                           | Default        |
 | --------- | ---------------------------------------------------------------- | -------------- |
@@ -259,12 +258,26 @@ It does not fire on page load, when the OS switches while the theme follows it, 
 
 Other open tabs of the site follow a choice as soon as it is made.
 
+### Browser color
+
+Some browsers color their own bars with `<meta name="theme-color">`. Give a color for each scheme, and the tags follow the
+visitor's choice in place of the OS:
+
+```html
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111111" />
+```
+
+With more themes than light and dark, put `theme-color` on `<theme-controller>`. It then adds a tag with the
+`background.primary` color of the active theme, which goes before yours. Both happen when the element loads, not in the
+script below.
+
 ## Preventing a flash of the wrong theme
 
 The integration's `injectScript` puts a small inline script (about 1 kB) in `<head>`. Before the page paints, it sets on
 `<html>` what the elements will set once they load:
 
-- `scheme-light` or `scheme-dark`, and `.dark` (not with `applyMode: 'attribute'`)
+- `scheme-light` or `scheme-dark`, `color-scheme`, and `.dark` (not with `applyMode: 'attribute'`)
 - the `--theme-*` colors that `<theme-controller>` stored on the last visit
 - with `applyMode: 'attribute'` or `'both'`, the theme data attributes
 

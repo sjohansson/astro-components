@@ -30,13 +30,14 @@ import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting, ToggleApplyMod
 import { RootAttributes, toAttributeName } from "./root-attributes";
 import {
   announceThemeChange,
-  applySchemeClasses,
+  applyScheme,
   onChoiceInOtherTab,
   readSchemeSetting,
   THEME_CHANGE_EVENT,
   writeSchemeSetting,
 } from "./shared-state";
 import { readStored } from "./storage";
+import { applySchemeToThemeColor } from "./theme-color-meta";
 import { STORED_COLORS_KEY } from "./theme-init";
 
 export class ThemeToggleElement extends SSRSafeHTMLElement {
@@ -131,8 +132,12 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     this.applyTheme(this.getTheme());
   };
 
+  private get setting(): ThemeSchemeSetting {
+    return readSchemeSetting() ?? this.choice;
+  }
+
   private getTheme(): ThemeScheme {
-    const setting = readSchemeSetting() ?? this.choice;
+    const { setting } = this;
     if (setting !== "system") {
       return setting;
     }
@@ -147,7 +152,8 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     const isDark = theme === "dark";
     const mode = this.applyMode;
 
-    applySchemeClasses(theme);
+    applyScheme(theme);
+    applySchemeToThemeColor(this.setting);
 
     // The init script replays the colors a controller stored on another page. Nothing
     // on this page would update them, so drop them.

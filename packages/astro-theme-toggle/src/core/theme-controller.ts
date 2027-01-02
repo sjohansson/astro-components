@@ -14,8 +14,9 @@ import { applyPanelLayout, placePanel } from "./controller-panel";
 import { oneOf, ThemeSelection } from "./controller-selection";
 import { CONTROLLER_STYLES } from "./controller-styles";
 import { RootAttributes, toAttributeName } from "./root-attributes";
-import { announceThemeChange, applySchemeClasses, onChoiceInOtherTab, THEME_CHANGE_EVENT } from "./shared-state";
+import { announceThemeChange, applyScheme, onChoiceInOtherTab, THEME_CHANGE_EVENT } from "./shared-state";
 import { removeStored, writeStored } from "./storage";
+import { applySchemeToThemeColor, ThemeColorMeta } from "./theme-color-meta";
 import { STORED_COLORS_KEY, type StoredThemeColors } from "./theme-init";
 
 /**
@@ -58,6 +59,8 @@ import { STORED_COLORS_KEY, type StoredThemeColors } from "./theme-init";
  * @attr {string} attribute-companions - 'false' to disable the derived
  *   data-*-family / data-*-scheme / data-*-contrast / data-*-variation
  *   companion attributes (default: enabled).
+ * @attr {boolean} theme-color - Color the browser around the page like the theme, with a
+ *   <meta name="theme-color"> that holds its primary background.
  *
  * The panel is a menu: arrow keys, Home and End move between options, Enter or
  * Space picks one, Escape or Tab closes it.
@@ -81,6 +84,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   private mediaQueries: MediaQueryList[] = [];
   private stopOtherTabs: (() => void) | undefined;
   private readonly rootAttributes = new RootAttributes();
+  private readonly themeColorMeta = new ThemeColorMeta();
 
   static get observedAttributes(): string[] {
     return [
@@ -96,6 +100,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       "apply-mode",
       "attribute-name",
       "attribute-companions",
+      "theme-color",
     ];
   }
 
@@ -115,6 +120,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
   disconnectedCallback(): void {
     this.ready = false;
     this.stopOtherTabs?.();
+    this.themeColorMeta.set(undefined);
     this.isOpen = false;
     document.removeEventListener("astro:after-swap", this.reinit);
     document.removeEventListener(THEME_CHANGE_EVENT, this.handleThemeChange);
@@ -225,7 +231,9 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       root.classList.remove(`theme-${t.id}`);
     }
     root.classList.add(`theme-${resolvedId}`);
-    applySchemeClasses(effScheme);
+    applyScheme(effScheme);
+    applySchemeToThemeColor(this.selection.scheme);
+    this.themeColorMeta.set(this.hasAttribute("theme-color") ? config?.colors.background.primary : undefined);
     for (const fam of this.selection.families) {
       root.classList.remove(`family-${fam.id}`);
     }

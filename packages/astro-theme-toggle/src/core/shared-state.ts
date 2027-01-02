@@ -47,9 +47,13 @@ export function onChoiceInOtherTab(callback: () => void): () => void {
   return () => window.removeEventListener("storage", listener);
 }
 
-/** Reflect the scheme as a `scheme-light` or `scheme-dark` class on <html>. */
-export function applySchemeClasses(scheme: ThemeScheme): void {
-  const { classList } = document.documentElement;
+/**
+ * Reflect the scheme on <html>: a `scheme-light` or `scheme-dark` class, and `color-scheme`, which scrollbars, form
+ * controls and the blank page follow.
+ */
+export function applyScheme(scheme: ThemeScheme): void {
+  const { classList, style } = document.documentElement;
+  style.setProperty("color-scheme", scheme);
   classList.toggle("scheme-light", scheme === "light");
   classList.toggle("scheme-dark", scheme === "dark");
 }

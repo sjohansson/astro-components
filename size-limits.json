@@ -10,13 +10,13 @@
     "name": "Theme toggle",
     "package": "astro-theme-toggle",
     "code": "import { registerThemeToggle } from '@sjohansson/astro-theme-toggle'; registerThemeToggle();",
-    "load": 2650
+    "load": 2900
   },
   {
     "name": "Theme controller",
     "package": "astro-theme-toggle",
     "code": "import { registerThemeController } from '@sjohansson/astro-theme-toggle'; registerThemeController();",
-    "load": 9500
+    "load": 9100
   },
   {
     "name": "Version note",

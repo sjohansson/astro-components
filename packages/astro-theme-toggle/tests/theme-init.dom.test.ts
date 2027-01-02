@@ -23,6 +23,7 @@ const look = () => ({
   ),
   dark: root().classList.contains("dark"),
   schemes: [...root().classList].filter((name) => name.startsWith("scheme-")),
+  colorScheme: root().style.getPropertyValue("color-scheme"),
   background: root().style.getPropertyValue("--theme-bg-primary"),
 });
 
