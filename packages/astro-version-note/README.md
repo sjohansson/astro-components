@@ -139,12 +139,15 @@ icon; wins over `closeText`).
 ### Styling
 
 The default styles sit in the `version-note` cascade layer and inside `:where()`, so any unlayered rule on your site
-wins over them. With Tailwind 4, declare the layer before Tailwind so utilities win too:
+wins over them. With Tailwind 4, declare the layer before Tailwind so utilities, such as those in `close-class`, win too:
 
 ```css
 @layer version-note;
 @import "tailwindcss";
 ```
+
+The padding and bottom margin of the panel are outside the layer, so that resets such as Tailwind's do not remove them.
+Change them with an unlayered `.version-note` rule.
 
 Tune it with custom properties on `version-note`:
 

@@ -3,6 +3,9 @@
  * and inside `:where()`, so specificity never gets in the way. To put them under Tailwind's utilities too, declare the
  * layer first: `@layer version-note;` before `@import "tailwindcss";`.
  *
+ * That ranks the layer below Tailwind's reset as well, so the space around the panel stays out of it. The reset would
+ * remove it. The rule weighs one tag: more than `*`, less than a class of the site.
+ *
  * Every timing and size is a custom property. Reduced motion sets the durations to 0s, so a site that wants the
  * animation regardless sets them again on `version-note`.
  */
@@ -47,8 +50,6 @@ export const VERSION_NOTE_STYLES = `
     display: flex;
     gap: var(--version-note-gap);
     align-items: center;
-    padding-block: 0.5rem;
-    margin-bottom: 0.5rem;
   }
 
   /* The underline grows from the centre once the panel has opened, and goes first when it closes. */
@@ -94,5 +95,10 @@ export const VERSION_NOTE_STYLES = `
   :where(version-note .version-note__link) {
     color: inherit;
   }
+}
+
+version-note :where(.version-note) {
+  padding-block: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 `;
