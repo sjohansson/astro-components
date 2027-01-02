@@ -100,7 +100,7 @@ import "@sjohansson/astro-reactflow/styles.css";`,
           updateConfig({
             vite: {
               ssr: {
-                noExternal: ["@xyflow/react"],
+                noExternal: ["@xyflow/react", "@sjohansson/astro-reactflow"],
               },
               optimizeDeps: {
                 // Pre-bundling React Flow also bundles what it imports, including

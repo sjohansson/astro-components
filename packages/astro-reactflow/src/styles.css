@@ -18,6 +18,7 @@
   --arf-button-hover-bg: #eef0f2;
   --arf-input-accent: #3b82f6;
   --arf-output-accent: #10b981;
+  --_arf-color-scheme: light;
 
   display: flex;
   flex-direction: column;
@@ -29,13 +30,31 @@
   background-color: var(--arf-surface);
 }
 
-.reactflow-wrapper[data-color-mode="dark"] {
+.reactflow-wrapper[data-color-mode="dark"],
+:where(.dark, .scheme-dark, [data-theme-scheme="dark"], [data-theme*="dark"])
+  .reactflow-wrapper[data-color-mode="auto"] {
   --arf-surface: #1a1a1a;
   --arf-chrome-surface: #242424;
   --arf-text: #e5e7eb;
   --arf-heading: #f3f4f6;
   --arf-border: #374151;
   --arf-button-hover-bg: #303030;
+  --_arf-color-scheme: dark;
+}
+
+/* `auto` is in the HTML from the server, until the browser takes over. These rules then find the theme the way the
+   component does: from the page, above, or else from the OS. */
+@media (prefers-color-scheme: dark) {
+  :where(html:not(.light, .scheme-light, [data-theme-scheme="light"], [data-theme*="light"]))
+    .reactflow-wrapper[data-color-mode="auto"] {
+    --arf-surface: #1a1a1a;
+    --arf-chrome-surface: #242424;
+    --arf-text: #e5e7eb;
+    --arf-heading: #f3f4f6;
+    --arf-border: #374151;
+    --arf-button-hover-bg: #303030;
+    --_arf-color-scheme: dark;
+  }
 }
 
 /* Focus / fullscreen mode. The compound selector outspecifies the base
@@ -141,6 +160,31 @@
   background-color: var(--arf-button-hover-bg);
 }
 
+/* ---------------------------------------------------------------------------
+   The HTML from the server, before or without JavaScript.
+   --------------------------------------------------------------------------- */
+
+/* The diagram was fitted to a pane of an expected size. Keep it in the middle of the real one. */
+.reactflow-wrapper[data-static="fit"] .react-flow__viewport {
+  top: calc(50% - var(--_arf-pane-height) / 2);
+  left: calc(50% - var(--_arf-pane-width) / 2);
+}
+
+/* There is nothing to drag yet, and a touch on the diagram should scroll the page. */
+.reactflow-wrapper[data-static] .react-flow__pane {
+  touch-action: auto;
+  cursor: default;
+}
+
+/* React Flow hides the label of an edge until it has measured it. */
+.reactflow-wrapper[data-static] .react-flow__edge-text {
+  visibility: visible;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--arf-surface);
+  stroke-width: 4px;
+}
+
 /* Export buttons. */
 .reactflow-export-controls {
   display: flex;
@@ -174,6 +218,8 @@
    the wrapper tokens so nodes, edges, controls, and minimap follow the theme.
    --------------------------------------------------------------------------- */
 .reactflow-wrapper .react-flow {
+  /* React Flow 13 picks its own colors by this. */
+  color-scheme: var(--_arf-color-scheme);
   --xy-background-color: var(--arf-surface);
   --xy-node-background-color: var(--arf-chrome-surface);
   --xy-node-color: var(--arf-text);

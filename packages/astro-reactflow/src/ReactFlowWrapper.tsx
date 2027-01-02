@@ -2,7 +2,6 @@ import {
   addEdge,
   Background,
   BackgroundVariant,
-  type ColorMode,
   Controls,
   type Edge,
   MarkerType,
@@ -15,6 +14,7 @@ import {
   useEdgesState,
   useNodesState,
   useReactFlow,
+  useUpdateNodeInternals,
   type Viewport,
 } from "@xyflow/react";
 import {
@@ -27,8 +27,10 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { type ExportFormat, exportDiagram, exportFileName } from "./export-image";
+import { estimateNodeSize, estimatePaneSize, withEstimates } from "./server-layout";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
 
@@ -43,6 +45,12 @@ export interface DiagramNode {
   position: { x: number; y: number };
   style?: CSSProperties;
   className?: string;
+  /**
+   * Size in px. Text is not measured when the page is built, so set it on nodes with more than one line of text, or
+   * the edges are off until the browser takes over.
+   */
+  width?: number;
+  height?: number;
   parentId?: string;
   extent?: "parent";
 }
@@ -102,6 +110,12 @@ export interface ReactFlowWrapperProps {
    * height, so the wrapper enforces a working default.
    */
   height?: number | string;
+  /**
+   * Size in px to expect when `width` or `height` is not a number. The diagram is fitted to it when the page is built.
+   * Default 800 by 400.
+   */
+  initialWidth?: number;
+  initialHeight?: number;
   /** Whether to show the mini map (default: false). */
   showMiniMap?: boolean;
   /**
@@ -241,10 +255,7 @@ const useMiniMapDimensions = (
 };
 
 /** Resolve the effective dark/light mode from the host page's theme signals. */
-const detectAutoColorMode = (): ColorMode => {
-  if (typeof document === "undefined") {
-    return "light";
-  }
+const detectAutoColorMode = (): "light" | "dark" => {
   const root = document.documentElement;
   const hasDarkSignal =
     root.classList.contains("dark") ||
@@ -262,7 +273,7 @@ const detectAutoColorMode = (): ColorMode => {
   if (hasLightSignal) {
     return "light";
   }
-  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
+  if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) {
     return "dark";
   }
   return "light";
@@ -271,9 +282,10 @@ const detectAutoColorMode = (): ColorMode => {
 /**
  * Resolve the color mode. An explicit `"light"`/`"dark"` is returned as-is;
  * `"auto"` follows the host page and re-evaluates when its theme signals change.
+ * It stays `"auto"`, which the CSS resolves, in the HTML from the server and until the browser takes over.
  */
-const useResolvedColorMode = (colorMode: "auto" | "light" | "dark"): ColorMode => {
-  const [resolved, setResolved] = useState<ColorMode>(() => (colorMode === "auto" ? "light" : colorMode));
+const useResolvedColorMode = (colorMode: "auto" | "light" | "dark"): "auto" | "light" | "dark" => {
+  const [resolved, setResolved] = useState(colorMode);
 
   useEffect(() => {
     if (colorMode !== "auto") {
@@ -300,6 +312,75 @@ const useResolvedColorMode = (colorMode: "auto" | "light" | "dark"): ColorMode =
   }, [colorMode]);
 
   return resolved;
+};
+
+const noSubscription = () => () => {};
+
+/** False in the HTML from the server and while React takes it over, so that both render the same. */
+const useIsInBrowser = (): boolean =>
+  useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+
+/** Map a friendly node to React Flow's shape. `measured` is the size React Flow found, if it did. */
+const toFlowNode = (node: DiagramNode, measured?: Node["measured"]): Node => {
+  const flowNode: Node = {
+    id: node.id,
+    type: node.type || "default",
+    position: node.position,
+    data: { label: node.label },
+    // Keep the size React Flow measured when the props change: it does not measure
+    // a node again unless it resizes. The estimate lets the minimap render before layout.
+    measured: measured ?? estimateNodeSize(node),
+  };
+  // Only attach optional keys when present (exactOptionalPropertyTypes).
+  if (node.width !== undefined) flowNode.width = node.width;
+  if (node.height !== undefined) flowNode.height = node.height;
+  if (node.style) flowNode.style = node.style;
+  if (node.className) flowNode.className = node.className;
+  if (node.parentId) flowNode.parentId = node.parentId;
+  if (node.extent) flowNode.extent = node.extent;
+  return flowNode;
+};
+
+interface EdgeDefaults {
+  defaultMarkerEnd: NonNullable<ReactFlowWrapperProps["defaultMarkerEnd"]>;
+  defaultStrokeWidth: number;
+}
+
+const toFlowEdges = (
+  nodeDefs: DiagramNode[],
+  edgeDefs: DiagramEdge[],
+  { defaultMarkerEnd, defaultStrokeWidth }: EdgeDefaults,
+): Edge[] => {
+  const nodeLabels = new Map(nodeDefs.map(({ id, label }) => [id, label]));
+  return edgeDefs.map((edge) => {
+    // React Flow's own name for an edge uses the node ids.
+    const [from, to] = [edge.source, edge.target].map((id) => nodeLabels.get(id) || id);
+    const strokeWidth = edge.strokeWidth ?? defaultStrokeWidth;
+
+    const flowEdge: Edge = {
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
+      type: edge.type || "smoothstep",
+      style: { ...edge.style, strokeWidth },
+      ariaLabel: `${from} to ${to}${edge.label ? `: ${edge.label}` : ""}`,
+    };
+    if (edge.label !== undefined) flowEdge.label = edge.label;
+    if (edge.animated !== undefined) flowEdge.animated = edge.animated;
+
+    // Per-edge marker takes precedence over the diagram default.
+    const markerSetting = edge.markerEnd ?? defaultMarkerEnd;
+    if (markerSetting === "arrow") {
+      flowEdge.markerEnd = { type: MarkerType.Arrow };
+    } else if (markerSetting === "arrowclosed" || markerSetting === true) {
+      flowEdge.markerEnd = { type: MarkerType.ArrowClosed };
+    }
+    return flowEdge;
+  });
 };
 
 /** Wrap Tab around inside focus mode, so focus does not move into the page that it covers. */
@@ -338,15 +419,33 @@ function ReactFlowWrapperInner({
   style,
   enableExport = false,
   hideAttribution = false,
-}: Readonly<ReactFlowWrapperProps>) {
+  paneSize,
+}: Readonly<ReactFlowWrapperProps & { paneSize: { width: number; height: number } }>) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [savedViewport, setSavedViewport] = useState<Viewport | null>(null);
 
+  const isInBrowser = useIsInBrowser();
   const resolvedColorMode = useResolvedColorMode(colorMode);
   const miniMapDimensions = useMiniMapDimensions(miniMapSize, paneRef);
   const { fitView: fitViewFn, getInternalNode, getNodes, getNodesBounds, getViewport, setViewport } = useReactFlow();
+
+  // The server fitted the diagram to an estimated pane, and the CSS centers that in the real one. React Flow starts from
+  // `defaultViewport` and fits the diagram a frame later, so start from what is on the page, or the diagram jumps. It
+  // reads the object in an effect, after the layout effect here has measured the pane.
+  const [startViewport] = useState<Viewport>(() => ({ x: 0, y: 0, zoom: 1 }));
+  const [hasTakenOver, setHasTakenOver] = useState(false);
+  useLayoutEffect(() => {
+    const pane = paneRef.current;
+    if (pane && fitView) {
+      const { x, y, zoom } = getViewport();
+      startViewport.x = x + (pane.offsetWidth - paneSize.width) / 2;
+      startViewport.y = y + (pane.offsetHeight - paneSize.height) / 2;
+      startViewport.zoom = zoom;
+    }
+  }, [fitView, getViewport, paneSize, startViewport]);
+  useEffect(() => setHasTakenOver(true), []);
 
   // Unique id so multiple diagrams on one page don't share a <Background> pattern.
   const diagramId = useId();
@@ -363,59 +462,19 @@ function ReactFlowWrapperInner({
   }, [backgroundVariant]);
 
   const initialNodes: Node[] = useMemo(
-    () =>
-      nodeDefs.map((node) => {
-        const rfNode: Node = {
-          id: node.id,
-          type: node.type || "default",
-          position: node.position,
-          data: { label: node.label },
-          // Keep the size React Flow measured when the props change: it does not measure
-          // a node again unless it resizes. The default lets the minimap render before layout.
-          measured: getInternalNode(node.id)?.measured ?? { width: 150, height: 40 },
-        };
-        // Only attach optional keys when present (exactOptionalPropertyTypes).
-        if (node.style) rfNode.style = node.style;
-        if (node.className) rfNode.className = node.className;
-        if (node.parentId) rfNode.parentId = node.parentId;
-        if (node.extent) rfNode.extent = node.extent;
-        return rfNode;
-      }),
+    () => nodeDefs.map((node) => toFlowNode(node, getInternalNode(node.id)?.measured)),
     [nodeDefs, getInternalNode],
   );
 
-  const nodeLabels = useMemo(() => new Map(nodeDefs.map(({ id, label }) => [id, label])), [nodeDefs]);
-
   const initialEdges: Edge[] = useMemo(
-    () =>
-      edgeDefs.map((edge) => {
-        // React Flow's own name for an edge uses the node ids.
-        const [from, to] = [edge.source, edge.target].map((id) => nodeLabels.get(id) || id);
-        const strokeWidth = edge.strokeWidth ?? defaultStrokeWidth;
-
-        const reactFlowEdge: Edge = {
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          type: edge.type || "smoothstep",
-          style: { ...edge.style, strokeWidth },
-          ariaLabel: `${from} to ${to}${edge.label ? `: ${edge.label}` : ""}`,
-        };
-        if (edge.label !== undefined) reactFlowEdge.label = edge.label;
-        if (edge.animated !== undefined) reactFlowEdge.animated = edge.animated;
-
-        // Per-edge marker takes precedence over the diagram default.
-        const markerSetting = edge.markerEnd ?? defaultMarkerEnd;
-        if (markerSetting === "arrow") {
-          reactFlowEdge.markerEnd = { type: MarkerType.Arrow };
-        } else if (markerSetting === "arrowclosed" || markerSetting === true) {
-          reactFlowEdge.markerEnd = { type: MarkerType.ArrowClosed };
-        }
-
-        return reactFlowEdge;
-      }),
-    [edgeDefs, nodeLabels, defaultMarkerEnd, defaultStrokeWidth],
+    () => toFlowEdges(nodeDefs, edgeDefs, { defaultMarkerEnd, defaultStrokeWidth }),
+    [nodeDefs, edgeDefs, defaultMarkerEnd, defaultStrokeWidth],
   );
+
+  // The handles start as estimates. React Flow measures them when a node is not the expected size, so ask for the rest.
+  const updateNodeInternals = useUpdateNodeInternals();
+  const firstIds = useRef(nodeDefs.map(({ id }) => id));
+  useEffect(() => updateNodeInternals(firstIds.current), [updateNodeInternals]);
 
   const [nodes, _setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
@@ -561,11 +620,23 @@ function ReactFlowWrapperInner({
       } as const)
     : ({ role: "figure", "aria-label": title ?? "Diagram" } as const);
 
+  const staticProps = hasTakenOver ? {} : { "data-static": fitView ? "fit" : "" };
+  if (!hasTakenOver) {
+    Object.assign(containerStyle, {
+      "--_arf-pane-width": `${paneSize.width}px`,
+      "--_arf-pane-height": `${paneSize.height}px`,
+    });
+  }
+
   // Only wire interaction handlers when interactive (avoids passing `undefined`
   // to optional props under exactOptionalPropertyTypes).
   const interactionProps = interactive ? { onNodesChange, onEdgesChange, onConnect } : {};
 
-  const linesColor = resolvedColorMode === "dark" ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.05)";
+  const linesColor = {
+    auto: "rgba(128, 128, 128, 0.1)",
+    light: "rgba(0, 0, 0, 0.05)",
+    dark: "rgba(255, 255, 255, 0.05)",
+  }[resolvedColorMode];
   const backgroundColorProp = bgVariant === BackgroundVariant.Lines ? { color: linesColor } : {};
 
   return (
@@ -574,6 +645,7 @@ function ReactFlowWrapperInner({
       className={containerClassName}
       data-color-mode={resolvedColorMode}
       style={containerStyle}
+      {...staticProps}
       {...roleProps}
     >
       {title && !isFocusMode && <div className="reactflow-title">{title}</div>}
@@ -583,11 +655,12 @@ function ReactFlowWrapperInner({
           edges={edgesToRender}
           {...interactionProps}
           fitView={fitView}
+          defaultViewport={startViewport}
           // React Flow 12 (`colorMode`) and 13 (`forceColorMode`) both apply the
           // mode as a `dark`/`light` class on `.react-flow`. Setting the class
           // directly works on both majors without passing a prop one of them
           // would forward to the DOM as an unknown attribute.
-          className={resolvedColorMode}
+          className={resolvedColorMode === "auto" ? "light" : resolvedColorMode}
           // Static nodes and edges have nothing to operate, so they are not tab stops.
           // React Flow would also tell screen readers to press Enter to select them.
           nodesFocusable={interactive}
@@ -606,8 +679,8 @@ function ReactFlowWrapperInner({
             size={bgVariant === BackgroundVariant.Cross ? 6 : 1}
             {...backgroundColorProp}
           />
-          {showControls && <Controls showInteractive={false} />}
-          {showMiniMap && (
+          {isInBrowser && showControls && <Controls showInteractive={false} />}
+          {isInBrowser && showMiniMap && (
             <MiniMap
               {...(miniMapDimensions
                 ? { style: { width: miniMapDimensions.width, height: miniMapDimensions.height } }
@@ -625,7 +698,7 @@ function ReactFlowWrapperInner({
               maskColor="rgba(0, 0, 0, 0.2)"
             />
           )}
-          {allowFocusMode && (
+          {isInBrowser && allowFocusMode && (
             <Panel position="top-right" className="reactflow-panel">
               {isFocusMode && title && <span className="reactflow-focus-title">{title}</span>}
               <button
@@ -675,7 +748,7 @@ function ReactFlowWrapperInner({
               </button>
             </Panel>
           )}
-          {enableExport && (
+          {isInBrowser && enableExport && (
             <Panel position="top-left" className="reactflow-export-controls">
               <button
                 type="button"
@@ -711,7 +784,7 @@ function ReactFlowWrapperInner({
  * @example
  * ```tsx
  * <ReactFlowWrapper
- *   client:only="react"
+ *   client:visible
  *   title="Basic Process Flow"
  *   nodes={[
  *     { id: "1", type: "input", label: "Start", position: { x: 0, y: 0 } },
@@ -729,9 +802,36 @@ function ReactFlowWrapperInner({
  * ```
  */
 export default function ReactFlowWrapper(props: Readonly<ReactFlowWrapperProps>) {
+  const { nodes, edges, fitView = true, interactive = false, defaultMarkerEnd = false, defaultStrokeWidth = 2 } = props;
+  // For the first render only, after which the diagram follows its props. React Flow applies the options of
+  // <ReactFlow> in the browser, so what a static diagram does not allow is also set on each node and edge here.
+  const fixed = { focusable: interactive, selectable: interactive };
+  const [initial] = useState(() => ({
+    nodes: nodes.map((node) => ({
+      ...withEstimates(toFlowNode(node)),
+      ...fixed,
+      draggable: interactive,
+      connectable: interactive,
+    })),
+    edges: toFlowEdges(nodes, edges, { defaultMarkerEnd, defaultStrokeWidth }).map((edge) => ({ ...edge, ...fixed })),
+    pane: estimatePaneSize({
+      width: props.width ?? "100%",
+      height: props.height ?? 400,
+      initialWidth: props.initialWidth ?? 800,
+      initialHeight: props.initialHeight ?? 400,
+      hasTitle: !!props.title,
+      hasDescription: !!props.description,
+    }),
+  }));
   return (
-    <ReactFlowProvider>
-      <ReactFlowWrapperInner {...props} />
+    <ReactFlowProvider
+      initialNodes={initial.nodes}
+      initialEdges={initial.edges}
+      initialWidth={initial.pane.width}
+      initialHeight={initial.pane.height}
+      fitView={fitView}
+    >
+      <ReactFlowWrapperInner {...props} paneSize={initial.pane} />
     </ReactFlowProvider>
   );
 }

@@ -2,11 +2,12 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../test";
 
-/** The diagram hydrates on its own time, so wait for its content. */
+/** The diagram hydrates once it is in view. Its buttons are there from then on. */
 async function openDiagram(page: Page) {
   await page.goto("/");
   const diagram = page.locator(".reactflow-wrapper");
-  await expect(diagram.getByText("Process Data")).toBeVisible();
+  await diagram.scrollIntoViewIfNeeded();
+  await expect(diagram.getByRole("button", { name: "Enter focus mode" })).toBeVisible();
   return diagram;
 }
 
@@ -93,4 +94,59 @@ test("loads the export code on the first export only", async ({ page }) => {
   const svg = await readFile(await (await svgDownload).path(), "utf8");
   for (const label of ["Start", "Process Data", "End"]) expect(svg).toContain(label);
   expect(scripts.length).toBe(before + 1);
+});
+
+test("looks the same before and after the browser takes over", async ({ page }) => {
+  // Hold back the scripts, to see the page as the server rendered it.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const diagram = page.locator(".reactflow-wrapper");
+  await diagram.scrollIntoViewIfNeeded();
+  await expect(diagram.getByText("Process Data")).toBeVisible();
+  await expect(diagram.getByRole("button")).toHaveCount(0);
+
+  // Record where a node is on every frame, and the size of the diagram.
+  const before = await page.evaluate(() => {
+    const places: { x: number; y: number; height: number }[] = [];
+    Object.assign(window, { places });
+    const record = () => {
+      const { x, y } =
+        document.querySelector('.react-flow__node[data-id="2"]')?.getBoundingClientRect() ?? new DOMRect();
+      places.push({ x, y, height: document.querySelector(".reactflow-wrapper")?.clientHeight ?? 0 });
+      requestAnimationFrame(record);
+    };
+    record();
+    return places[0];
+  });
+  release();
+  await expect(diagram.getByRole("button", { name: "Enter focus mode" })).toBeVisible();
+  await page.waitForTimeout(300);
+
+  const places = await page.evaluate(
+    () => (window as unknown as { places: { x: number; y: number; height: number }[] }).places,
+  );
+  for (const place of places) {
+    expect(Math.abs(place.x - (before?.x ?? 0))).toBeLessThan(3);
+    expect(Math.abs(place.y - (before?.y ?? 0))).toBeLessThan(3);
+    expect(place.height).toBe(before?.height);
+  }
+});
+
+test.describe("with the OS in dark mode", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("is dark from the first paint", async ({ page }) => {
+    await page.route("**/*.js", () => {});
+    await page.goto("/", { waitUntil: "commit" });
+    const diagram = page.locator(".reactflow-wrapper");
+    await expect(diagram).toHaveAttribute("data-color-mode", "auto");
+    await expect(diagram).toHaveCSS("background-color", "rgb(26, 26, 26)");
+  });
 });

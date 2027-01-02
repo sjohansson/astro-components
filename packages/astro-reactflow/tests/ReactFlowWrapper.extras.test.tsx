@@ -59,6 +59,7 @@ vi.mock("@xyflow/react", async () => {
     ),
     // biome-ignore lint/suspicious/noExplicitAny: minimal test doubles
     Panel: ({ children }: any) => <div>{children}</div>,
+    useUpdateNodeInternals: () => vi.fn(),
     useReactFlow: () => ({
       fitView: (...args: unknown[]) => fitView(...args),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),

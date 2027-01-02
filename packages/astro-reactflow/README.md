@@ -45,7 +45,7 @@ import { ReactFlowWrapper } from '@sjohansson/astro-reactflow';
 ---
 
 <ReactFlowWrapper
-  client:only="react"
+  client:visible
   title="Basic Process Flow"
   nodes={[
     { id: '1', type: 'input', label: 'Start', position: { x: 250, y: 0 } },
@@ -62,7 +62,20 @@ import { ReactFlowWrapper } from '@sjohansson/astro-reactflow';
 />
 ```
 
-`client:only="react"` is required because React Flow renders to the DOM and has no SSR output.
+The diagram is in the HTML of the page, so it shows before React loads, and without JavaScript. The `client:` directive
+decides what happens after that:
+
+| Directive                                      | Result                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------ |
+| `client:visible`, `client:idle`, `client:load` | In the HTML, and pans, zooms, and gets its buttons once React has loaded |
+| none                                           | In the HTML only. No JavaScript is sent for it                           |
+| `client:only="react"`                          | Not in the HTML. Needed when a prop can only be made in the browser      |
+
+`client:visible` suits most pages.
+
+Text is not measured when the page is built. Nodes are taken to be 150 by 40 px, so give a node with a long label a
+`width` and `height`, or its edges are off until React has loaded. The diagram is fitted to `height` and a width of 800 px.
+If yours is much narrower, set `initialWidth`.
 
 ## API
 
@@ -86,6 +99,8 @@ If `autoRegisterReact` is disabled and `@astrojs/react` is not present, the inte
 | `description`        | `string`                              | —                | Description rendered in a footer bar below the diagram.                    |
 | `width`              | `number \| string`                    | `"100%"`         | Container width. Numbers are px; strings pass through.                     |
 | `height`             | `number \| string`                    | `400`            | Container height. Numbers are px; strings pass through.                    |
+| `initialWidth`       | `number`                              | `800`            | Width in px to fit to at build time, when `width` is not a number.         |
+| `initialHeight`      | `number`                              | `400`            | The same for `height`.                                                     |
 | `showMiniMap`        | `boolean`                             | `false`          | Show the minimap (input/output nodes are color-coded).                     |
 | `miniMapSize`        | `MiniMapSize`                         | `"md"` (200×150) | Minimap dimensions (see [`MiniMapSize`](#minimapsize) below).              |
 | `showControls`       | `boolean`                             | `true`           | Show the zoom/pan controls.                                                |
@@ -115,6 +130,8 @@ interface DiagramNode {
   position: { x: number; y: number };
   style?: CSSProperties;
   className?: string;
+  width?: number; // px; set both on nodes with long labels
+  height?: number;
   parentId?: string;
   extent?: "parent";
 }
@@ -147,10 +164,10 @@ type MiniMapSize = MiniMapPreset | number | { width: MiniMapDimension; height: M
 Pass `miniMapSize` to resize the minimap. Omitting it keeps React Flow's default 200×150, so existing usage is unchanged.
 
 ```astro
-<ReactFlowWrapper client:only="react" showMiniMap miniMapSize="lg" {...} />          <!-- preset -->
-<ReactFlowWrapper client:only="react" showMiniMap miniMapSize={160} {...} />          <!-- width px, 4:3 height -->
-<ReactFlowWrapper client:only="react" showMiniMap miniMapSize={{ width: 240, height: 180 }} {...} />  <!-- px -->
-<ReactFlowWrapper client:only="react" showMiniMap miniMapSize={{ width: '25%', height: '20%' }} {...} /> <!-- % of pane -->
+<ReactFlowWrapper client:visible showMiniMap miniMapSize="lg" {...} />          <!-- preset -->
+<ReactFlowWrapper client:visible showMiniMap miniMapSize={160} {...} />          <!-- width px, 4:3 height -->
+<ReactFlowWrapper client:visible showMiniMap miniMapSize={{ width: 240, height: 180 }} {...} />  <!-- px -->
+<ReactFlowWrapper client:visible showMiniMap miniMapSize={{ width: '25%', height: '20%' }} {...} /> <!-- % of pane -->
 ```
 
 - A **number** sets the width in px; the height follows the default 4:3 ratio.
@@ -199,7 +216,7 @@ use `--arf-output-accent`, and all other nodes use `--arf-border`. Once you set 
 }
 ```
 
-The resolved mode is also reflected as `data-color-mode="light" | "dark"` on `.reactflow-wrapper`, so you can target it from your own CSS.
+The resolved mode is also reflected as `data-color-mode="light" | "dark"` on `.reactflow-wrapper`, so you can target it from your own CSS. In the HTML from the server it is `"auto"`, and the stylesheet finds the theme by the same signals.
 
 ## Export
 
@@ -216,7 +233,7 @@ one. The export code is downloaded on the first click.
 - In a static diagram only the buttons are tab stops. With `interactive`, nodes and edges are too, and can be selected
   and moved with the keyboard.
 - Focus mode is a dialog. Tab stays inside it, and Escape closes it.
-- A diagram needs JavaScript. If it carries something the text around it does not say, describe it there as well.
+- Without JavaScript the diagram shows, unless it uses `client:only`. Panning, zooming, and the buttons need JavaScript.
 
 ## Attribution
 
@@ -226,7 +243,7 @@ asks that you only hide it with a [React Flow Pro](https://reactflow.dev/pro) su
 development when it is hidden.
 
 ```astro
-<ReactFlowWrapper client:only="react" hideAttribution nodes={nodes} edges={edges} />
+<ReactFlowWrapper client:visible hideAttribution nodes={nodes} edges={edges} />
 ```
 
 ## Development
