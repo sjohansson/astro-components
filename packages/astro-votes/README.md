@@ -203,12 +203,15 @@ vote-buttons {
   --votes-fg: currentColor;
   --votes-bg: transparent;
   --votes-border: currentColor;
-  --votes-accent: currentColor; /* pressed background */
+  --votes-accent: CanvasText; /* pressed background */
   --votes-accent-fg: Canvas; /* pressed text */
   --votes-radius: 999px;
   --votes-focus: currentColor;
 }
 ```
+
+`Canvas` and `CanvasText` follow `color-scheme`, so set `color-scheme: dark` on your dark theme. Do not use `currentColor`
+for `--votes-accent`: on a pressed button that is the color of its text.
 
 Class hooks: `.vote-buttons`, `.vote-buttons__button`, `.vote-buttons__count`, `.vote-buttons__label` (visually
 hidden), `[aria-pressed="true"]`.
