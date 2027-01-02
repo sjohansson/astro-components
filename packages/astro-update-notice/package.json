@@ -1,6 +1,6 @@
 {
   "name": "@sjohansson/astro-update-notice",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Tells visitors with an open tab that a new version of your Astro site is live, and offers a reload.",
   "type": "module",
   "main": "./dist/index.js",

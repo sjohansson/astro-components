@@ -1,5 +1,18 @@
 # @sjohansson/astro-version-note
 
+## 0.5.0
+
+### Minor Changes
+
+- 96008e6: Add `getBuildInfo()` in `@sjohansson/astro-version-note/build-info`. It finds the commit being built, the build time, and a link to the commit, from the variables GitHub Actions, GitLab CI, Vercel, Netlify, Cloudflare, and Azure Pipelines set, or from git. Spread it into `versionNoteHTML`.
+
+  The version can now be a link: pass `versionUrl` to `versionNoteHTML`, or set `version-url` on the element.
+- f7cea07: Escape now closes the panel while focus is inside it or on its toggle button, and focus returns to the toggle. Escape pressed anywhere else on the page is left alone.
+
+### Patch Changes
+
+- a28fcd0: Take the SSR-safe element base and the HTML escaping from one shared source instead of a copy in each package. They are still bundled into each package, so nothing changes for sites that use them.
+
 ## 0.4.0
 
 ### Minor Changes

@@ -1,5 +1,17 @@
 # @sjohansson/astro-plausible
 
+## 0.3.0
+
+### Minor Changes
+
+- 8239721: Stop waiting for a slow upstream in the relay. It waited as long as the platform allowed, which kept the function running.
+  It now answers 502 after 10 seconds; change that with the new `timeout` option of `createRelay()`. For a relay written by
+  `init`, run `init` again to get this.
+
+### Patch Changes
+
+- b13cd87: Build the relay and the `init` command of both packages from shared source, so fixes reach both. No change in behavior.
+
 ## 0.2.0
 
 ### Minor Changes

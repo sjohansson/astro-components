@@ -1,5 +1,20 @@
 # @sjohansson/astro-votes
 
+## 0.2.0
+
+### Minor Changes
+
+- 2a6e941: Bundle the vote button styles at build time. They were added by JavaScript, so buttons rendered with `voteButtonsHTML()`
+  showed up unstyled, with their hidden labels visible, until the script ran, and stayed that way under a Content Security
+  Policy without inline styles. Set the new `styles: false` integration option to bring your own, or call
+  `registerVoteButtons({ injectStyles: false })` without the integration.
+
+### Patch Changes
+
+- a28fcd0: Take the SSR-safe element base and the HTML escaping from one shared source instead of a copy in each package. They are still bundled into each package, so nothing changes for sites that use them.
+- 8810458: Retry failed requests in `astro-votes-sync`. One rate limit, server error or dropped connection made the whole sync fail.
+  It now tries up to five times with growing pauses, and waits as long as a `Retry-After` header asks for, up to a minute.
+
 ## 0.1.5
 
 ### Patch Changes
