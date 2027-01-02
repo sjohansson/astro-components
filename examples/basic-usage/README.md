@@ -15,7 +15,8 @@ pnpm dev
 
 - **Theme toggle**: dark and light mode, applied before the page paints
 - **Version note**: collapsible panel with the commit and build time
-- **Update notice**: tells open tabs about a new deploy, also on two pages with view transitions
+- **Update notice**: tells open tabs about a new deploy, also on two pages with view transitions. A button
+  rolls the version forward to show it, in `pnpm dev` too
 - **Vote buttons**: with no analytics behind them, so the page logs each vote instead
 - **React Flow**: a diagram with a minimap and focus mode
 - **Umami and Plausible**: configured but switched off, as the example has no relay

@@ -40,6 +40,26 @@ test("shows up after a deploy, and reloads when asked", async ({ page }) => {
   await expect(notice.getByRole("button")).toHaveCount(0);
 });
 
+test("the example's button rolls the version forward", async ({ page }) => {
+  await page.goto("/");
+  const deployButton = page.getByRole("button", { name: "Deploy a new version" });
+  const notice = page.locator("update-notice");
+  await deployButton.click();
+  await expect(notice.getByRole("status")).toHaveText(MESSAGE);
+
+  // Another deploy brings a dismissed notice back.
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice.getByRole("button")).toHaveCount(0);
+  await deployButton.click();
+  await expect(notice.getByRole("status")).toHaveText(MESSAGE);
+  await expect(page.locator("#page-version")).toHaveText("1");
+  await expect(page.locator("#live-version")).toHaveText("3");
+
+  await notice.getByRole("button", { name: "Reload" }).click();
+  await expect(page.locator("#page-version")).toHaveText("3");
+  await expect(notice.getByRole("button")).toHaveCount(0);
+});
+
 test("can be dismissed", async ({ page }) => {
   await page.goto("/");
   await deploy(page);

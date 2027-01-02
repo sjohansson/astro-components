@@ -75,8 +75,16 @@ const edges = [
     <section>
       <h2>Update Notice</h2>
       <p>
-        After a new deploy, an open page shows a notice with a reload button. To try it, build and preview the site, then
-        change the version in <code>dist/update-notice.json</code> and come back to this tab after a minute. Two
+        After a new deploy, an open page shows a notice with a reload button. Press the button to roll the live version
+        forward and see the notice, then reload to get the new version.
+      </p>
+      <p>
+        This page: version <strong id="page-version">1</strong>. Live: version <strong id="live-version">1</strong>.
+      </p>
+      <button type="button" id="deploy-version">Deploy a new version</button>
+      <p>
+        To try it with the real version file, build and preview the site, then change the version in
+        <code>dist/update-notice.json</code> and come back to the tab after a minute. Two
         <a href="/transitions/one/">pages with view transitions</a> show how the next link then loads in full.
       </p>
     </section>
@@ -84,16 +92,19 @@ const edges = [
     <section>
       <h2>About This Example</h2>
       <p>
-        This example shows how to use all three components as Astro integrations.
-        The integrations provide automatic configuration and setup, making it easy
-        to add these features to your Astro site.
+        This example uses every package in the repository as an Astro integration. The integrations do the setup, such
+        as registering the elements; their options are in <code>astro.config.mjs</code>.
       </p>
-      
+
       <h3>Integrations Used:</h3>
       <ul>
         <li><strong>Theme Toggle</strong> - Provides dark/light mode switching</li>
         <li><strong>Version Note</strong> - Shows the commit and build time of the running site</li>
         <li><strong>React Flow</strong> - Renders interactive diagrams and flowcharts</li>
+        <li><strong>Votes</strong> - Adds like and dislike buttons, here without analytics behind them</li>
+        <li><strong>Update Notice</strong> - Tells open tabs that a new version is live</li>
+        <li><strong>Umami</strong> - First-party Umami analytics, switched off in this example</li>
+        <li><strong>Plausible</strong> - First-party Plausible analytics, switched off in this example</li>
       </ul>
     </section>
   </main>
@@ -101,8 +112,33 @@ const edges = [
 
 <script>
   import { registerThemeToggle } from "@sjohansson/astro-theme-toggle";
+  import { startUpdateCheck } from "@sjohansson/astro-update-notice";
+
   registerThemeToggle();
   document.addEventListener("vote-change", (event) => console.log("vote-change", (event as CustomEvent).detail));
+
+  // Only for the demo: a made-up version number stands in for a deploy. On a real site the integration does the check.
+  const LIVE_VERSION_KEY = "example-live-version";
+  const pageVersion = Number(sessionStorage.getItem(LIVE_VERSION_KEY) ?? 1);
+  let liveVersion = pageVersion;
+
+  function showVersions() {
+    document.querySelector("#page-version")!.textContent = String(pageVersion);
+    document.querySelector("#live-version")!.textContent = String(liveVersion);
+  }
+
+  showVersions();
+  document.querySelector("#deploy-version")!.addEventListener("click", () => {
+    liveVersion += 1;
+    sessionStorage.setItem(LIVE_VERSION_KEY, String(liveVersion));
+    showVersions();
+    // A data: URL in place of update-notice.json. This replaces the check that the integration started.
+    const versionFile = JSON.stringify({ version: String(liveVersion) });
+    void startUpdateCheck({
+      version: String(pageVersion),
+      url: `data:application/json,${encodeURIComponent(versionFile)}`,
+    }).check();
+  });
 </script>
 
 <style>
