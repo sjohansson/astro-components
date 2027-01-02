@@ -45,6 +45,7 @@ export {
 // FOUC prevention
 export { generateThemeInitScript, initTheme, type ThemeInitScriptOptions, themeInitScript } from "./theme-init";
 export { registerThemePreview, ThemePreviewElement } from "./theme-preview";
+export { getRegisteredThemes, registerThemes } from "./theme-registry";
 export { registerThemeToggle, ThemeToggleElement } from "./theme-toggle";
 
 import { registerThemeController } from "./theme-controller";

@@ -260,8 +260,8 @@ export function groupByFamily(themes: ThemeConfig[]): ThemeFamily[] {
   return Array.from(map.values());
 }
 
-/** Parse a `themes` attribute. Anything but a JSON array gives the default themes. */
-export function parseThemes(json: string | null): ThemeConfig[] {
+/** Parse a `themes` attribute. Undefined when it is not a JSON array. */
+export function parseThemes(json: string | null): ThemeConfig[] | undefined {
   if (json) {
     try {
       const parsed: unknown = JSON.parse(json);
@@ -269,10 +269,10 @@ export function parseThemes(json: string | null): ThemeConfig[] {
         return parsed;
       }
     } catch {
-      // Not JSON: use the defaults.
+      // Not JSON.
     }
   }
-  return [...defaultThemes];
+  return undefined;
 }
 
 /**

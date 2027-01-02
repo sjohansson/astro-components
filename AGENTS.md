@@ -74,6 +74,9 @@ a multi-theme controller, and a preview palette — all as custom elements.
 - **Component type:** Web Components (custom elements, Light DOM)
 - **Peer deps:** `astro ^5 || ^6 || ^7` (optional)
 - **Exports:** `.` (all), `./core` (Web Components only), `./astro` (re-exports + integration), `./integration`, `./themes`, `./themes/*`
+- **Themes:** `themes` in the integration injects a script that calls `registerThemes()` with the named families. The
+  `themes` attribute of an element wins over it. An element that connects before its themes are registered leaves the
+  page and storage alone until `load` (`awaitsThemes` in `theme-registry.ts`).
 - **SPA nav:** `astro:after-swap` listeners with proper cleanup in `disconnectedCallback`
 
 ### `@sjohansson/astro-version-note`

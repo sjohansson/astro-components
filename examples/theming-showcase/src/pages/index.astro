@@ -1,9 +1,5 @@
 ---
-import { allBundledThemes, defaultThemes } from "@sjohansson/astro-theme-toggle";
 import Layout from "../layouts/Layout.astro";
-
-// Combine default + all bundled themes for the full experience
-const allThemesJson = JSON.stringify([...defaultThemes, ...allBundledThemes]);
 ---
 
 <Layout title="Theme Showcase — astro-theme-toggle">
@@ -20,7 +16,6 @@ const allThemesJson = JSON.stringify([...defaultThemes, ...allBundledThemes]);
         <div class="header-controls">
           <theme-controller
             id="showcase-theme-controller"
-            themes={allThemesJson}
             preset="full"
             expand-direction="vertical"
             show-labels
@@ -222,7 +217,7 @@ const allThemesJson = JSON.stringify([...defaultThemes, ...allBundledThemes]);
         <div class="code-grid">
           <div class="code-block">
             <h3>Basic (light/dark/system)</h3>
-            <pre><code>&lt;ThemeController /&gt;</code></pre>
+            <pre><code>&lt;theme-controller&gt;&lt;/theme-controller&gt;</code></pre>
             <p class="code-desc">
               Default preset shows light, dark, and system options.
             </p>
@@ -230,13 +225,13 @@ const allThemesJson = JSON.stringify([...defaultThemes, ...allBundledThemes]);
 
           <div class="code-block">
             <h3>With high contrast</h3>
-            <pre><code>&lt;ThemeController preset="accessible" /&gt;</code></pre>
+            <pre><code>&lt;theme-controller preset="accessible"&gt;&lt;/theme-controller&gt;</code></pre>
             <p class="code-desc">Adds high-contrast light and dark variants.</p>
           </div>
 
           <div class="code-block">
             <h3>Multi-family with all variants</h3>
-            <pre><code>{'import { allBundledThemes, defaultThemes } from \'@sjohansson/astro-theme-toggle\';\n\n<ThemeController\n  themes={[...defaultThemes, ...allBundledThemes]}\n  preset="full"\n  showLabels={true}\n/>'}</code></pre>
+            <pre><code>{'// astro.config.mjs\nthemeToggle({\n  injectScript: true,\n  themes: ["default", "kawaii", "less-is-more", "seventies"],\n})\n\n<theme-controller preset="full" show-labels></theme-controller>'}</code></pre>
             <p class="code-desc">
               Full family selector with variant picker. Includes kawaii,
               less-is-more, and seventies themes with color-blind support.
@@ -244,8 +239,8 @@ const allThemesJson = JSON.stringify([...defaultThemes, ...allBundledThemes]);
           </div>
 
           <div class="code-block">
-            <h3>Single custom family</h3>
-            <pre><code>{'import { kawaiiThemes } from \'@sjohansson/astro-theme-toggle\';\n\n<ThemeController\n  themes={kawaiiThemes}\n  preset="accessible"\n/>'}</code></pre>
+            <h3>One family</h3>
+            <pre><code>{'<theme-controller families="kawaii" preset="accessible"></theme-controller>'}</code></pre>
             <p class="code-desc">Use one family with accessible variants.</p>
           </div>
         </div>
@@ -258,8 +253,7 @@ const allThemesJson = JSON.stringify([...defaultThemes, ...allBundledThemes]);
           Full token preview for all bundled theme families.
         </p>
 
-        <theme-preview themes={allThemesJson} preset="accessible"
-        ></theme-preview>
+        <theme-preview preset="accessible"></theme-preview>
       </section>
     </main>
 

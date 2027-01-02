@@ -81,3 +81,12 @@ test("the browser color and the preview follow the theme", async ({ page }) => {
   await expect(page.locator(".tp-preview")).toHaveCSS("background-color", "rgb(33, 37, 41)");
   await expect(page.locator(".tp-preview-title")).toHaveCSS("color", "rgb(248, 249, 250)");
 });
+
+test("the themes are in a script, not in the page", async ({ page, request }) => {
+  const html = await (await request.get("/")).text();
+  expect(html).not.toContain("kawaii-light");
+
+  await page.goto("/");
+  await expect(page.locator("[data-family-option]")).toHaveCount(4);
+  await expect(page.locator("theme-preview .tp-family-name")).toHaveCount(4);
+});

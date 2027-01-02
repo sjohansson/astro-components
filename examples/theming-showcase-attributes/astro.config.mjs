@@ -13,6 +13,7 @@ export default defineConfig({
   integrations: [
     themeToggle({
       injectScript: true,
+      themes: ["default", "kawaii", "less-is-more", "seventies"],
       applyMode: "attribute",
       attributeName: "data-theme",
       attributeCompanions: true,

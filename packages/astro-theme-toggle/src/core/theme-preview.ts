@@ -1,8 +1,9 @@
 import { adoptStyles } from "../../../../shared/dom/adopt-styles";
 import { escapeHtml } from "../../../../shared/dom/escape-html";
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
-import { filterThemesByPreset, groupByFamily, parseThemes } from "../theme-config";
+import { filterThemesByPreset, groupByFamily } from "../theme-config";
 import type { ThemeConfig, ThemePreset } from "../types";
+import { onThemesRegistered, themesFor } from "./theme-registry";
 
 /** "1 variant", "3 variants". */
 function variantCount(count: number): string {
@@ -17,23 +18,27 @@ function variantCount(count: number): string {
  * @attr {string} preset - 'basic' | 'accessible' | 'full'
  * @attr {string} family - Filter to a specific family ID
  * @attr {string} theme - Filter to a specific theme ID, or 'all'
- * @attr {string} themes - JSON string of ThemeConfig[] (overrides defaults)
+ * @attr {string} families - Ids of the families to show, separated by spaces, in that order
+ * @attr {string} themes - JSON string of ThemeConfig[], in place of the themes from `registerThemes()`
  */
 export class ThemePreviewElement extends SSRSafeHTMLElement {
   /** Set once rendered. Attributes present from the start report a change each before that. */
   private ready = false;
+  private stopRegistry: (() => void) | undefined;
 
   static get observedAttributes(): string[] {
-    return ["preset", "family", "theme", "themes"];
+    return ["preset", "family", "families", "theme", "themes"];
   }
 
   connectedCallback(): void {
     this.render();
+    this.stopRegistry = onThemesRegistered(() => this.render());
     this.ready = true;
   }
 
   disconnectedCallback(): void {
     this.ready = false;
+    this.stopRegistry?.();
   }
 
   attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null): void {
@@ -43,16 +48,11 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
   }
 
   private resolveThemes(): ThemeConfig[] {
-    let themes = parseThemes(this.getAttribute("themes"));
+    let themes = themesFor(this);
 
     const preset = this.getAttribute("preset");
     if (preset) {
       themes = filterThemesByPreset(themes, preset as ThemePreset);
-    }
-
-    const family = this.getAttribute("family");
-    if (family) {
-      themes = themes.filter((t) => (t.family ?? t.id) === family);
     }
 
     const themeFilter = this.getAttribute("theme");
