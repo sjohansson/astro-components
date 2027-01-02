@@ -15,6 +15,8 @@
  * both on the same states, so change them together.
  */
 
+import { toAttributeName } from "./root-attributes";
+
 /** Options for {@link generateThemeInitScript} and {@link initTheme}. */
 export interface ThemeInitScriptOptions {
   /**
@@ -53,8 +55,6 @@ export interface StoredThemeColors {
 
 /** localStorage key for {@link StoredThemeColors}. */
 export const STORED_COLORS_KEY = "theme-resolved-colors";
-
-const toAttributeName = (name: string): string => (name.startsWith("data-") ? name : `data-${name}`);
 
 /** Apply the stored theme to `<html>`. Call it as early as possible. */
 export function initTheme(options: ThemeInitScriptOptions = {}): void {
@@ -168,4 +168,4 @@ export function generateThemeInitScript(options: ThemeInitScriptOptions = {}): s
 }
 
 /** The default FOUC-prevention script, as an inline string. Equivalent to `generateThemeInitScript()`. */
-export const themeInitScript = generateThemeInitScript();
+export const themeInitScript = /* @__PURE__ */ generateThemeInitScript();
