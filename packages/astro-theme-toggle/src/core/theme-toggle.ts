@@ -27,6 +27,7 @@ import { escapeHtml } from "../../../../shared/dom/escape-html";
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import { clearThemeColors } from "../theme-config";
 import type { ThemeChangeDetail, ThemeScheme, ThemeSchemeSetting, ToggleApplyMode } from "../types";
+import { RootAttributes, toAttributeName } from "./root-attributes";
 import {
   announceThemeChange,
   applySchemeClasses,
@@ -35,28 +36,19 @@ import {
   THEME_CHANGE_EVENT,
   writeSchemeSetting,
 } from "./shared-state";
-import { readStored, removeStored, writeStored } from "./storage";
+import { readStored } from "./storage";
 import { STORED_COLORS_KEY } from "./theme-init";
 
 export class ThemeToggleElement extends SSRSafeHTMLElement {
   private button: HTMLButtonElement | null = null;
   private sunIcon: SVGElement | null = null;
   private moonIcon: SVGElement | null = null;
-  /** Last data-attribute base name applied, so we can clean it up if it changes. */
-  private lastAttributeName: string | undefined;
+  private readonly rootAttributes = new RootAttributes();
   /** What the visitor picked on this page, for when it cannot be stored. */
   private choice: ThemeSchemeSetting = "system";
   private stopOtherTabs: (() => void) | undefined;
   /** Kept so the listener can be released: matchMedia() returns a new object each call. */
   private systemQuery: MediaQueryList | undefined;
-
-  /**
-   * Companion dimensions the toggle does NOT own — these belong to
-   * <theme-controller>. The toggle strips them from <html> and from the FOUC
-   * replay keys so a prior controller session can't apply them on scheme-only
-   * pages.
-   */
-  private static readonly foreignCompanions = ["family", "contrast", "variation"] as const;
 
   static get observedAttributes(): string[] {
     return ["apply-mode", "attribute-name", "attribute-companions", "label"];
@@ -99,12 +91,6 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
   private get applyMode(): ToggleApplyMode {
     const mode = this.getAttribute("apply-mode");
     return mode === "attribute" || mode === "both" ? mode : "class";
-  }
-
-  /** Base data-attribute name, coerced to start with `data-`. */
-  private get attributeName(): string {
-    const raw = this.getAttribute("attribute-name") || "data-theme";
-    return raw.startsWith("data-") ? raw : `data-${raw}`;
   }
 
   /** Companions default ON — opt out with `attribute-companions="false"`. */
@@ -180,81 +166,20 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
     if (mode === "attribute" || mode === "both") {
       // A controller sets the same attributes with the full theme id, so leave them to it.
       if (!document.querySelector('theme-controller:is([apply-mode="attribute"], [apply-mode="both"])')) {
-        this.applyDataAttributes(theme);
+        // A scheme is all it has, so what a controller left for the other axes goes away.
+        this.rootAttributes.apply(
+          toAttributeName(this.getAttribute("attribute-name")),
+          { id: theme, scheme: theme },
+          this.attributeCompanions,
+        );
       }
     } else {
-      this.removeDataAttributes();
+      this.rootAttributes.remove();
     }
 
     // Icon state is independent of apply mode.
     this.sunIcon?.classList.toggle("hidden", isDark);
     this.moonIcon?.classList.toggle("hidden", !isDark);
-  }
-
-  /**
-   * Reflect the active light/dark theme as data attribute(s) on <html>.
-   * The toggle has no family/category, so the companion is `-scheme` only.
-   */
-  private applyDataAttributes(theme: string): void {
-    const root = document.documentElement;
-    const base = this.attributeName;
-
-    if (this.lastAttributeName && this.lastAttributeName !== base) {
-      this.removeAttributeSet(this.lastAttributeName);
-    }
-
-    root.setAttribute(base, theme);
-    if (this.attributeCompanions) {
-      root.setAttribute(`${base}-scheme`, theme);
-    } else {
-      root.removeAttribute(`${base}-scheme`);
-    }
-    // The toggle owns only the scheme dimension. Strip any family/contrast/
-    // variation companions a prior <theme-controller> (or the FOUC replay) may
-    // have left, so CSS keyed on them doesn't apply on toggle-only pages.
-    this.removeForeignCompanions(base);
-
-    this.lastAttributeName = base;
-    this.storeAttributeState(base, theme);
-  }
-
-  private removeDataAttributes(): void {
-    if (!this.lastAttributeName) {
-      return;
-    }
-    this.removeAttributeSet(this.lastAttributeName);
-    this.lastAttributeName = undefined;
-  }
-
-  private removeAttributeSet(base: string): void {
-    const root = document.documentElement;
-    root.removeAttribute(base);
-    root.removeAttribute(`${base}-scheme`);
-    this.removeForeignCompanions(base);
-  }
-
-  /** Remove the controller-only companion attributes the toggle never owns. */
-  private removeForeignCompanions(base: string): void {
-    const root = document.documentElement;
-    for (const axis of ThemeToggleElement.foreignCompanions) {
-      root.removeAttribute(`${base}-${axis}`);
-    }
-  }
-
-  /**
-   * Persist the resolved attribute state so the FOUC init script can replay it
-   * before paint. Generic keys, shared with <theme-controller>.
-   */
-  private storeAttributeState(base: string, theme: string): void {
-    writeStored("theme-attr-name", base);
-    writeStored("theme-resolved-id", theme);
-    writeStored("theme-resolved-scheme", theme);
-    writeStored("theme-attr-companions", this.attributeCompanions ? "1" : "0");
-    // Drop the controller-only replay keys so the FOUC init script doesn't
-    // replay stale family/contrast/variation companions on toggle-only pages.
-    for (const axis of ThemeToggleElement.foreignCompanions) {
-      removeStored(`theme-resolved-${axis}`);
-    }
   }
 
   private render(): void {
