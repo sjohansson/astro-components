@@ -1,14 +1,13 @@
 name: Update Plausible tracker
 
-# @sjohansson/astro-plausible depends on the official tracker, @plausible-analytics/tracker, which the consumer's
-# Vite bundles. This checks npm daily for a newer release. When there is one it moves the dependency to it (pnpm
-# rewrites the range floor too, so the package always declares the tracker it was tested with) and opens, or
-# refreshes, a pull request with a patch changeset, so merging releases the update and sites pick it up through
-# Renovate. Renovate itself is disabled for that dependency in renovate.json. Pull requests opened with GITHUB_TOKEN
-# do not start CI, so the package tests, the typecheck and Biome run here and the pull request opens as a draft when
-# one fails. When npm matches main again, the pull request is closed. pnpm's minimumReleaseAge in
-# pnpm-workspace.yaml holds a release back for two days first. The shared steps live in
-# .github/actions/tracker-update-pr.
+# @sjohansson/astro-plausible depends on the official tracker, @plausible-analytics/tracker, which the consumer's Vite
+# bundles. This checks npm daily for a newer release. When there is one it moves the dependency to it (pnpm rewrites
+# the range floor too, so the package always declares the tracker it was tested with) and opens, or refreshes, a pull
+# request with a patch changeset, so merging releases the update and sites pick it up through Renovate. Renovate
+# itself is disabled for that dependency in renovate.json. The package tests, the typecheck and Biome run here first,
+# and the pull request opens as a draft when one fails. The astro-components-bot app opens it, so CI runs on it as
+# well. When npm matches main again, the pull request is closed. pnpm's minimumReleaseAge in pnpm-workspace.yaml holds
+# a release back for two days first. The shared steps live in .github/actions/tracker-update-pr.
 on:
   schedule:
     - cron: "30 18 * * *"
@@ -107,13 +106,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
 
     steps:
+      # A pull request opened with GITHUB_TOKEN gets no CI run until someone approves it. One opened by the app does.
+      - name: Create the bot token
+        id: bot
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          client-id: ${{ vars.ASTRO_COMPONENTS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ASTRO_COMPONENTS_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
+          # The push uses this token, so refreshing the branch starts CI too.
+          token: ${{ steps.bot.outputs.token }}
 
       - name: Download update artifact
         if: needs.validate.outputs.changed == 'true'
@@ -144,6 +154,6 @@ jobs:
           commit-message: "chore(astro-plausible): update the Plausible tracker to ${{ needs.validate.outputs.version }}"
           title: "chore(astro-plausible): update the Plausible tracker"
           body-file: ${{ runner.temp }}/body.md
-          token: ${{ github.token }}
+          token: ${{ steps.bot.outputs.token }}
           checks: ${{ needs.validate.outputs.checks }}
           checks-file: ${{ runner.temp }}/checks.md

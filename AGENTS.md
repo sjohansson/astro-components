@@ -334,8 +334,11 @@ GitHub Actions (`.github/workflows/`):
 - Both tracker update workflows use a read-only `validate` job that checks out `main` without persisted checkout
   credentials, refreshes the tracker, runs the package tests, typecheck and Biome, and uploads the changed files and
   check results. A write-enabled `publish` job applies that artifact and uses the composite action
-  `.github/actions/tracker-update-pr` to write the changeset and open or refresh the PR, as a draft when a check fails
-  (PRs opened with `GITHUB_TOKEN` get no CI run). When upstream matches `main` again, the publisher closes the PR.
+  `.github/actions/tracker-update-pr` to write the changeset and open or refresh the PR, as a draft when a check fails.
+  When upstream matches `main` again, the publisher closes the PR.
+- The release and tracker PRs are opened by the `astro-components-bot` GitHub App, so CI runs on them (a PR opened with
+  `GITHUB_TOKEN` waits for approval). The workflows read its client ID from the `ASTRO_COMPONENTS_BOT_CLIENT_ID`
+  variable and its key from the `ASTRO_COMPONENTS_BOT_PRIVATE_KEY` secret.
 
 All CI jobs use `pnpm/action-setup@v6` (reads the pnpm version from `packageManager`) + `actions/setup-node@v7` with
 `pnpm install --frozen-lockfile`.
