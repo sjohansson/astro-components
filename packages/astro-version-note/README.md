@@ -49,6 +49,9 @@ Without it the element renders from its attributes and formats the time in the v
 `getBuildInfo()` finds the commit, the build time, and a link to the commit. See [Build info](#build-info). To show
 something else, such as a release number, pass your own `version`, `versionUrl`, and `built`.
 
+In Starlight, put both in a component that overrides its
+[`Footer`](https://starlight.astro.build/reference/overrides/#footer).
+
 The toggle is yours: any button, any text or icon. The package only looks for `aria-controls`.
 
 Without the integration, register it yourself. The element then injects its styles with a `<style>` tag when the first

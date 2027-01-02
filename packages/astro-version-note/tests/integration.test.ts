@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Plugin } from "vite";
 import { describe, expect, it, vi } from "vitest";
 import versionNoteIntegration, { CLIENT_SCRIPT, STYLES_ID } from "../src/integration";
@@ -8,7 +10,12 @@ function runSetup(integration: ReturnType<typeof versionNoteIntegration>) {
   const updateConfig = vi.fn();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), label: "test", fork: vi.fn() };
   // biome-ignore lint/suspicious/noExplicitAny: partial Astro hook context
-  (integration.hooks["astro:config:setup"] as any)({ injectScript, updateConfig, logger });
+  (integration.hooks["astro:config:setup"] as any)({
+    config: { root: pathToFileURL(`${resolve("site")}/`) },
+    injectScript,
+    updateConfig,
+    logger,
+  });
   return { injectScript, updateConfig };
 }
 
@@ -36,6 +43,25 @@ describe("version note integration", () => {
     expect(resolved).toBe(`\0${STYLES_ID}`);
     expect(load(resolved ?? "")).toBe(VERSION_NOTE_STYLES);
     expect(resolveId("other.css")).toBeUndefined();
+  });
+
+  it("adds the styles to pages that other integrations inject", () => {
+    const integration = versionNoteIntegration();
+    const { updateConfig } = runSetup(integration);
+    const routes = [
+      { type: "page", origin: "external", entrypoint: "../node_modules/starlight/index.astro" },
+      { type: "page", origin: "project", entrypoint: "src/pages/index.astro" },
+      { type: "endpoint", origin: "external", entrypoint: "../node_modules/starlight/data.js" },
+    ];
+    // biome-ignore lint/suspicious/noExplicitAny: partial Astro hook context
+    (integration.hooks["astro:routes:resolved"] as any)({ routes });
+
+    const transform = updateConfig.mock.calls[0]?.[0].vite.plugins[1].transform;
+    const run = (path: string, ssr = true) => transform("code", resolve(path).replaceAll("\\", "/"), { ssr })?.code;
+    expect(run("node_modules/starlight/index.astro")).toBe(`import "${STYLES_ID}";code`);
+    expect(run("node_modules/starlight/index.astro", false)).toBeUndefined();
+    expect(run("node_modules/starlight/data.js")).toBeUndefined();
+    expect(run("site/src/pages/index.astro")).toBeUndefined();
   });
 
   it("leaves the styles out when asked", () => {
