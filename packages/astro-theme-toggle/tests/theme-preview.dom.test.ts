@@ -26,7 +26,6 @@ beforeAll(() => {
 
 beforeEach(() => {
   document.body.innerHTML = "";
-  document.getElementById("theme-preview-styles")?.remove();
 });
 
 describe("<theme-preview> registration", () => {
@@ -71,14 +70,15 @@ describe("<theme-preview> rendering", () => {
     expect(vars).toContain("--theme-info");
 
     const firstSwatch = el.querySelector(".tp-color-swatch") as HTMLElement;
-    expect(firstSwatch.getAttribute("style")).toContain(theme?.colors.background.primary ?? "");
+    expect(firstSwatch.style.backgroundColor).toBe(theme?.colors.background.primary);
   });
 
-  it("injects the stylesheet once", () => {
+  it("adds its styles to the document once, without a <style> element", () => {
     mount();
     mount();
-    expect(document.querySelectorAll("#theme-preview-styles")).toHaveLength(1);
-    expect(document.getElementById("theme-preview-styles")?.textContent).toBe(ThemePreviewElement.styles);
+    const own = document.adoptedStyleSheets.filter((sheet) => sheet.cssRules[0]?.cssText.includes("theme-preview"));
+    expect(own).toHaveLength(1);
+    expect(document.querySelector("style")).toBeNull();
   });
 });
 

@@ -22,6 +22,7 @@
  *   data-*-scheme companion attribute (default: enabled).
  * @attr {string} label - Name of the button (default: 'Toggle theme').
  */
+import { adoptStyles } from "../../../../shared/dom/adopt-styles";
 import { escapeHtml } from "../../../../shared/dom/escape-html";
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import { clearThemeColors } from "../theme-config";
@@ -271,13 +272,7 @@ export class ThemeToggleElement extends SSRSafeHTMLElement {
       </button>
     `;
 
-    // Inject scoped styles if not already present
-    if (!document.getElementById("theme-toggle-styles")) {
-      const style = document.createElement("style");
-      style.id = "theme-toggle-styles";
-      style.textContent = ThemeToggleElement.styles;
-      document.head.appendChild(style);
-    }
+    adoptStyles(ThemeToggleElement.styles);
   }
 
   static readonly styles = `

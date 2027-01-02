@@ -1,3 +1,4 @@
+import { adoptStyles } from "../../../../shared/dom/adopt-styles";
 import { escapeHtml } from "../../../../shared/dom/escape-html";
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import {
@@ -1018,13 +1019,7 @@ export class ThemeControllerElement extends SSRSafeHTMLElement {
       </div>
     `;
 
-    // Inject styles once
-    if (!document.getElementById("theme-controller-styles")) {
-      const style = document.createElement("style");
-      style.id = "theme-controller-styles";
-      style.textContent = ThemeControllerElement.styles;
-      document.head.appendChild(style);
-    }
+    adoptStyles(ThemeControllerElement.styles);
   }
 
   // ── Public API for programmatic theming ──

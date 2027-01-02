@@ -842,9 +842,11 @@ describe("<theme-controller> section rendering", () => {
     expect(el.querySelectorAll(".panel-divider").length).toBeGreaterThan(0);
   });
 
-  it("injects the stylesheet once", () => {
+  it("adds its styles to the document once, without a <style> element", () => {
     mount();
     mount();
-    expect(document.querySelectorAll("#theme-controller-styles")).toHaveLength(1);
+    const own = document.adoptedStyleSheets.filter((sheet) => sheet.cssRules[0]?.cssText.includes("theme-controller"));
+    expect(own).toHaveLength(1);
+    expect(document.querySelector("style")).toBeNull();
   });
 });
