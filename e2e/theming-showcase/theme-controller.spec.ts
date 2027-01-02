@@ -55,12 +55,12 @@ for (const side of ["left", "right"] as const) {
 test("the elements are styled under a Content Security Policy that blocks inline styles", async ({ page }) => {
   await page.route("/", async (route) => {
     const response = await route.fetch();
-    // The example inlines some of its own CSS, which this policy would block too.
-    const body = (await response.text()).replaceAll(/<style\b[^>]*>.*?<\/style>/gs, "");
+    // The example inlines some of its own CSS. The nonce allows that, and nothing that script adds.
+    const body = (await response.text()).replaceAll("<style", '<style nonce="example"');
     await route.fulfill({
       response,
       body,
-      headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+      headers: { ...response.headers(), "content-security-policy": "style-src 'self' 'nonce-example'" },
     });
   });
   await page.goto("/");
