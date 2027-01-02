@@ -70,3 +70,14 @@ test("the elements are styled under a Content Security Policy that blocks inline
   const swatch = page.locator(".tp-color-swatch").nth(1);
   await expect(swatch).toHaveCSS("background-color", "rgb(248, 249, 250)");
 });
+
+test("the browser color and the preview follow the theme", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Toggle theme menu" }).click();
+  await page.locator('[data-scheme-option="dark"]').click();
+
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#212529");
+  await expect(page.locator(".tp-preview")).toHaveCSS("background-color", "rgb(33, 37, 41)");
+  await expect(page.locator(".tp-preview-title")).toHaveCSS("color", "rgb(248, 249, 250)");
+});

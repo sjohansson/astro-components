@@ -7,7 +7,7 @@
  * option does that. Elsewhere, put the output of `generateThemeInitScript()` in
  * an inline `<script>`.
  *
- * It sets the same classes as <theme-toggle> and <theme-controller>, and replays
+ * It sets the same classes and `color-scheme` as <theme-toggle> and <theme-controller>, and replays
  * what they stored: data attributes, and the controller's inline colors.
  *
  * `initTheme()` and the generated script do the same thing. One is for bundled
@@ -71,6 +71,7 @@ export function initTheme(options: ThemeInitScriptOptions = {}): void {
 
     root.classList.remove("scheme-light", "scheme-dark");
     root.classList.add(`scheme-${scheme}`);
+    root.style.setProperty("color-scheme", scheme);
     if (darkClass) {
       root.classList.toggle("dark", scheme === "dark");
     }
@@ -145,7 +146,7 @@ export function generateThemeInitScript(options: ThemeInitScriptOptions = {}): s
     "var m=g('theme-scheme')||g('theme-mode')||g('theme');",
     "var s=m==='light'||m==='dark'?m:q('(prefers-color-scheme: dark)')?'dark':'light';",
     "var o=q('(prefers-contrast: more)')?'more':'normal';",
-    "C.remove('scheme-light','scheme-dark');C.add('scheme-'+s);",
+    "C.remove('scheme-light','scheme-dark');C.add('scheme-'+s);R.style.colorScheme=s;",
     darkClass ? "C.toggle('dark',s==='dark');" : "",
     `var c=JSON.parse(g('${STORED_COLORS_KEY}'));`,
     "if(c&&c.scheme===s&&(c.systemContrast||o)===o){for(var n in c.vars)R.style.setProperty(n,c.vars[n])}",
