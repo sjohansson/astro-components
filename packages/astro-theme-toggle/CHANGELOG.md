@@ -1,5 +1,21 @@
 # @sjohansson/astro-theme-toggle
 
+## 0.5.0
+
+### Minor Changes
+
+- 0ca2f14: Let the browser follow the theme:
+  - `<theme-toggle>`, `<theme-controller>` and the init script set `color-scheme` on `<html>`, so scrollbars, form controls and `light-dark()` match the theme. It is an inline style, so it wins over `color-scheme` for `:root` or `html` in your CSS.
+  - `<meta name="theme-color">` tags with a `prefers-color-scheme` media query follow the visitor's choice.
+  - `<theme-controller theme-color>` colors the browser with the background of the active theme.
+  - `<theme-preview>` follows the active theme. It was always light.
+- cec2b7d: Choose themes by name in the integration: `themeToggle({ themes: ["default", "kawaii", myTheme] })`. They load from a cached script, where the `themes` attribute puts all of them in the HTML of every page, and families that are not named stay out of the build. Without the integration, call `registerThemes()`. The new `families` attribute of `<theme-controller>` and `<theme-preview>` offers some of them. The `themes` attribute works as before.
+
+### Patch Changes
+
+- d42798a: Style the elements under a strict Content Security Policy. Their CSS is now added through `document.adoptedStyleSheets` in place of a `<style>` element in `<head>`, so `style-src` needs no `'unsafe-inline'`. As before, it comes after the styles in `<head>`, so a rule that overrides a default has to be more specific, such as `theme-controller .theme-trigger`. Needs Chrome 99, Firefox 101, Safari 16.4 or newer.
+- a6850db: Split the code of `<theme-controller>` into smaller files, and share the code for data attributes with `<theme-toggle>`. No change in behavior.
+
 ## 0.4.0
 
 ### Minor Changes

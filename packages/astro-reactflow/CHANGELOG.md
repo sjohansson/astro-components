@@ -1,5 +1,16 @@
 # @sjohansson/astro-reactflow
 
+## 0.8.0
+
+### Minor Changes
+
+- 4d5e5c6: Diagrams are in the HTML of the page when used with `client:visible`, `client:idle`, `client:load` or no directive, so they show before React loads and without JavaScript. Without a directive, no JavaScript is sent for the diagram. New: `width` and `height` on a node, for labels that do not fit the usual size, and `initialWidth` and `initialHeight` on the component, for the size to fit to at build time. `client:only="react"` works as before.
+
+### Patch Changes
+
+- ff61dc2: `injectStyles` now also reaches pages that other integrations inject, such as every Starlight page.
+- adda3d7: Starlight's spacing for text no longer shifts the nodes, edges and buttons of a diagram in a docs page.
+
 ## 0.7.0
 
 ### Minor Changes
