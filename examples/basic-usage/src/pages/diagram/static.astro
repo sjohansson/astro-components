@@ -1,0 +1,23 @@
+---
+import { ReactFlowWrapper } from "@sjohansson/astro-reactflow";
+import Layout from "../../layouts/Layout.astro";
+
+const nodes = [
+  { id: "1", type: "input", label: "Order placed", position: { x: 0, y: 0 } },
+  { id: "2", label: "In stock?", position: { x: 0, y: 100 } },
+  { id: "3", type: "output", label: "Ship", position: { x: -120, y: 200 } },
+  { id: "4", type: "output", label: "Back order", position: { x: 120, y: 200 } },
+];
+const edges = [
+  { id: "e1-2", source: "1", target: "2" },
+  { id: "e2-3", source: "2", target: "3", label: "yes" },
+  { id: "e2-4", source: "2", target: "4", label: "no" },
+];
+---
+
+<Layout title="Static diagram">
+  <h1>Static diagram</h1>
+  <p>Without a <code>client:</code> directive the diagram is plain HTML. No JavaScript is sent for it.</p>
+  <ReactFlowWrapper title="Order flow" nodes={nodes} edges={edges} defaultMarkerEnd="arrowclosed" height={380} />
+  <p><a href="/">Back</a></p>
+</Layout>

@@ -31,6 +31,7 @@ vi.mock("@xyflow/react", async () => {
         {children}
       </div>
     ),
+    useUpdateNodeInternals: () => vi.fn(),
     useReactFlow: () => ({
       fitView: vi.fn(),
       getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),

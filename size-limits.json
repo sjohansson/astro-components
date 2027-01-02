@@ -3,7 +3,7 @@
     "name": "React Flow diagram",
     "package": "astro-reactflow",
     "code": "import { ReactFlowWrapper } from '@sjohansson/astro-reactflow'; window.wrapper = ReactFlowWrapper;",
-    "load": 6100,
+    "load": 7100,
     "later": 5200
   },
   {

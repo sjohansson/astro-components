@@ -63,7 +63,8 @@ size-limits.json         # Most each package may add to a page, gzipped
 React Flow diagram wrapper for Astro. Ships a React component (`ReactFlowWrapper`)
 and an optional Astro integration for SSR configuration.
 
-- **Component type:** React (requires `@astrojs/react`, used with `client:only="react"`)
+- **Component type:** React (requires `@astrojs/react`). Renders on the server too: `src/server-layout.ts` estimates what
+  React Flow measures in the browser, and `data-static` marks the markup until React has taken over.
 - **Peer deps:** `astro ^5 || ^6 || ^7`, `@astrojs/react ^4 || ^5 || ^6 || ^7`, `react ^19`, `react-dom ^19`, `@xyflow/react ^12.5.3 || ^13`
 - **Exports:** `.` (component), `./integration` (Astro integration)
 
