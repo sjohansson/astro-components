@@ -16,6 +16,15 @@ export default defineConfig({
   projects: [
     { name: "basic-usage", testMatch: "basic-usage/*.spec.ts", use: { baseURL: "http://localhost:4401" } },
     { name: "theming-showcase", testMatch: "theming-showcase/*.spec.ts", use: { baseURL: "http://localhost:4402" } },
+    {
+      name: "starlight-tailwind",
+      testMatch: "starlight-tailwind/*.spec.ts",
+      use: { baseURL: "http://localhost:4403" },
+    },
   ],
-  webServer: [site("basic-usage-example", 4401), site("theming-showcase-example", 4402)],
+  webServer: [
+    site("basic-usage-example", 4401),
+    site("theming-showcase-example", 4402),
+    site("starlight-tailwind-example", 4403),
+  ],
 });

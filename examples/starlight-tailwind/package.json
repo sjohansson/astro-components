@@ -1,0 +1,19 @@
+{
+  "name": "starlight-tailwind-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "@astrojs/starlight-tailwind": "^5.0.0",
+    "@sjohansson/astro-update-notice": "workspace:*",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.3.4",
+    "tailwindcss": "^4.3.5"
+  }
+}

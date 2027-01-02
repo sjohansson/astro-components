@@ -70,3 +70,29 @@ test("the next view transition after a deploy is a full page load", async ({ pag
   await expect(page.getByRole("heading", { name: "Page two" })).toBeVisible();
   expect(await isMarked(page)).toBe(false);
 });
+
+test("keeps its look next to a reset and bare element rules", async ({ page }) => {
+  await page.goto("/");
+  const look = () =>
+    page.locator("update-notice").evaluate((notice) => {
+      notice.toggleAttribute("open", true);
+      return [notice, ...notice.querySelectorAll("*")].map((element) => {
+        const { padding, border, background, position, textTransform } = getComputedStyle(element);
+        return { padding, border, background, position, textTransform };
+      });
+    });
+  const before = await look();
+  await page.addStyleTag({
+    content: `* { margin: 0; padding: 0; border: 0; }
+      button { padding: 2rem; background: red; text-transform: uppercase; }
+      div, p { padding: 2rem; }`,
+  });
+  expect(await look()).toEqual(before);
+
+  // A class of the site, and a property on the root, still win.
+  await page.addStyleTag({
+    content: ":root { --update-notice-background: rgb(0, 0, 255); } .update-notice__reload { padding: 9px; }",
+  });
+  await expect(page.locator(".update-notice")).toHaveCSS("background-color", "rgb(0, 0, 255)");
+  await expect(page.locator(".update-notice__reload")).toHaveCSS("padding", "9px");
+});

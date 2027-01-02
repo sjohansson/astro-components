@@ -1,37 +1,34 @@
 import { writeFile } from "node:fs/promises";
 import type { AstroIntegration } from "astro";
 import type { UpdateCheckOptions } from "./check";
+import type { RegisterUpdateNoticeOptions } from "./update-notice";
 
-export interface UpdateNoticeOptions extends Pick<UpdateCheckOptions, "interval" | "reloadOnNavigation"> {
+export interface UpdateNoticeOptions
+  extends Pick<UpdateCheckOptions, "interval" | "reloadOnNavigation">,
+    RegisterUpdateNoticeOptions {
   /**
    * Version of this build. Visitors see the notice when it differs from the one they loaded. The default is new for
    * every build. Pass the commit to leave out rebuilds of the same code, such as a nightly one.
    */
   version?: string;
-
-  /**
-   * Bundle the default styles into every page at build time. Set to false to bring your own styles instead.
-   * @default true
-   */
-  styles?: boolean;
 }
 
 /** Written to the root of the built site. */
 export const VERSION_FILE = "update-notice.json";
 
 /** The client script injected on every page. Without `check`, as in dev, it only registers the element. */
-export function clientScript(check?: UpdateCheckOptions): string {
+export function clientScript(styles: boolean, check?: UpdateCheckOptions): string {
   const lines = [
     `import { registerUpdateNotice${check ? ", startUpdateCheck" : ""} } from "@sjohansson/astro-update-notice";`,
-    "registerUpdateNotice();",
+    `registerUpdateNotice(${styles ? "" : "{ styles: false }"});`,
   ];
   if (check) lines.push(`startUpdateCheck(${JSON.stringify(check)});`);
   return lines.join("\n");
 }
 
 /**
- * Astro integration for `<update-notice>`. Registers the element on every page, bundles its styles, writes the version
- * of the build to `update-notice.json`, and has open pages check that file.
+ * Astro integration for `<update-notice>`. Registers the element and its styles on every page, writes the version of
+ * the build to `update-notice.json`, and has open pages check that file.
  *
  * @example
  * ```js
@@ -56,15 +53,14 @@ export default function updateNoticeIntegration(options: UpdateNoticeOptions = {
     name: "@sjohansson/astro-update-notice",
     hooks: {
       "astro:config:setup": ({ command, config, injectScript, logger }) => {
-        if (styles) injectScript("page-ssr", 'import "@sjohansson/astro-update-notice/styles.css";');
         if (command !== "build") {
-          injectScript("page", clientScript());
+          injectScript("page", clientScript(styles));
           return;
         }
         const check: UpdateCheckOptions = { version, url: `${config.base.replace(/\/$/, "")}/${VERSION_FILE}` };
         if (interval !== undefined) check.interval = interval;
         if (reloadOnNavigation !== undefined) check.reloadOnNavigation = reloadOnNavigation;
-        injectScript("page", clientScript(check));
+        injectScript("page", clientScript(styles, check));
         logger.debug(`Checking ${check.url} for updates of version ${version}`);
       },
       "astro:build:done": async ({ dir }) => {

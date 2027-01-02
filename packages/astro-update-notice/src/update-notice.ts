@@ -13,6 +13,7 @@
 import { escapeHtml } from "../../../shared/dom/escape-html";
 import { SSRSafeHTMLElement } from "../../../shared/dom/ssr-base";
 import { getAvailableUpdate, UPDATE_AVAILABLE_EVENT, type UpdateAvailableDetail } from "./check";
+import { UPDATE_NOTICE_STYLES } from "./styles";
 
 export const DEFAULT_LABELS = {
   message: "A new version of this site is available.",
@@ -88,8 +89,22 @@ export class UpdateNoticeElement extends SSRSafeHTMLElement {
   }
 }
 
-export function registerUpdateNotice(): void {
-  if (!customElements.get("update-notice")) {
-    customElements.define("update-notice", UpdateNoticeElement);
+export interface RegisterUpdateNoticeOptions {
+  /**
+   * Add the default styles to the document. Set to false to bring your own styles instead.
+   * @default true
+   */
+  styles?: boolean;
+}
+
+/** Defines `<update-notice>` and adds its styles. Does nothing when the element is already defined. */
+export function registerUpdateNotice({ styles = true }: RegisterUpdateNoticeOptions = {}): void {
+  if (customElements.get("update-notice")) return;
+  if (styles) {
+    // Not a <style>: a view transition would remove it, and a Content Security Policy can block it.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(UPDATE_NOTICE_STYLES);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   }
+  customElements.define("update-notice", UpdateNoticeElement);
 }

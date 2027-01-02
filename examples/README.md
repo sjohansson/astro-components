@@ -17,6 +17,10 @@ Plausible integrations (switched off).
 
 The same themes applied through data attributes, with the colors in the site's own CSS.
 
+### [Starlight and Tailwind](./starlight-tailwind)
+
+The update notice in a Starlight site with Tailwind 4, and on a page with Tailwind only.
+
 ## Running Examples
 
 Each example is a standalone Astro project that uses workspace references to the packages.

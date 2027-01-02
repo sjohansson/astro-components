@@ -27,7 +27,7 @@
   {
     "name": "Update notice",
     "package": "astro-update-notice",
-    "code": "import { registerUpdateNotice, startUpdateCheck } from '@sjohansson/astro-update-notice'; import '@sjohansson/astro-update-notice/styles.css'; registerUpdateNotice(); startUpdateCheck({ version: 'x', url: '/update-notice.json' });",
+    "code": "import { registerUpdateNotice, startUpdateCheck } from '@sjohansson/astro-update-notice'; registerUpdateNotice(); startUpdateCheck({ version: 'x', url: '/update-notice.json' });",
     "load": 2000
   },
   {
