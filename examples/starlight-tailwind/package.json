@@ -13,6 +13,7 @@
     "@astrojs/starlight-tailwind": "^5.0.0",
     "@sjohansson/astro-update-notice": "workspace:*",
     "@sjohansson/astro-version-note": "workspace:*",
+    "@sjohansson/astro-votes": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.3.4",
     "tailwindcss": "^4.3.5"

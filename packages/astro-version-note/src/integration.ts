@@ -1,6 +1,5 @@
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
+import { pageStyles } from "../../../shared/astro/page-styles";
 import { VERSION_NOTE_STYLES } from "./styles";
 
 export interface VersionNoteOptions {
@@ -20,9 +19,6 @@ export const CLIENT_SCRIPT = [
   "registerVersionNote({ injectStyles: false });",
 ].join("\n");
 
-/** Vite ids have forward slashes on every OS. */
-const toPosix = (path: string): string => path.replaceAll("\\", "/");
-
 /**
  * Astro integration for `<version-note>`. Registers the element on every page and bundles its styles, so the panel
  * is styled (and collapsed) before any script runs.
@@ -39,15 +35,12 @@ const toPosix = (path: string): string => path.replaceAll("\\", "/");
  */
 export default function versionNoteIntegration(options: VersionNoteOptions = {}): AstroIntegration {
   const styles = options.styles ?? true;
-  let root = "";
-  /** Files of the pages that other integrations add, such as Starlight's. Astro's `page-ssr` scripts miss them. */
-  const injectedPages = new Set<string>();
+  const pageStylesheet = pageStyles("astro-version-note", `import "${STYLES_ID}";`);
 
   return {
     name: "@sjohansson/astro-version-note",
     hooks: {
       "astro:config:setup": ({ config, injectScript, updateConfig, logger }) => {
-        root = fileURLToPath(config.root);
         if (styles) {
           updateConfig({
             vite: {
@@ -57,28 +50,15 @@ export default function versionNoteIntegration(options: VersionNoteOptions = {})
                   resolveId: (id: string) => (id === STYLES_ID ? RESOLVED_STYLES_ID : undefined),
                   load: (id: string) => (id === RESOLVED_STYLES_ID ? VERSION_NOTE_STYLES : undefined),
                 },
-                {
-                  name: "astro-version-note-injected-pages",
-                  enforce: "post",
-                  transform: (code: string, id: string, options?: { ssr?: boolean | undefined }) =>
-                    options?.ssr && injectedPages.has(toPosix(id))
-                      ? { code: `import "${STYLES_ID}";${code}`, map: null }
-                      : undefined,
-                },
               ],
             },
           });
-          injectScript("page-ssr", `import "${STYLES_ID}";`);
+          pageStylesheet.setup({ config, injectScript, updateConfig });
         }
         injectScript("page", CLIENT_SCRIPT);
         logger.debug(`Version note registered${styles ? " with bundled styles" : " without styles"}`);
       },
-      "astro:routes:resolved": ({ routes }) => {
-        injectedPages.clear();
-        for (const { type, origin, entrypoint } of routes) {
-          if (type === "page" && origin !== "project") injectedPages.add(toPosix(resolve(root, entrypoint)));
-        }
-      },
+      "astro:routes:resolved": pageStylesheet.routesResolved,
     },
   };
 }

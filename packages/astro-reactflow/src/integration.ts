@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import type { AstroIntegration } from "astro";
+import { pageStyles } from "../../../shared/astro/page-styles";
 
 export interface ReactFlowOptions {
   /**
@@ -49,6 +50,13 @@ export interface ReactFlowOptions {
  */
 export default function reactFlowIntegration(options: ReactFlowOptions = {}): AstroIntegration {
   const { configureSsr = true, autoRegisterReact = true, injectStyles = false } = options;
+  // Bare specifiers, resolved from the consumer's project: `@xyflow/react` is a peer dependency there, and `styles.css`
+  // is a public export of this package.
+  const pageStylesheet = pageStyles(
+    "astro-reactflow",
+    `import "@xyflow/react/dist/style.css";
+import "@sjohansson/astro-reactflow/styles.css";`,
+  );
 
   return {
     name: "@sjohansson/astro-reactflow",
@@ -85,16 +93,7 @@ export default function reactFlowIntegration(options: ReactFlowOptions = {}): As
           logger.info("Auto-registered @astrojs/react");
         }
 
-        if (injectStyles) {
-          // Bare specifiers, so they resolve from the consumer's project:
-          // `@xyflow/react` is a peer dependency there, and `styles.css` is a
-          // public export of this package.
-          injectScript(
-            "page-ssr",
-            `import "@xyflow/react/dist/style.css";
-import "@sjohansson/astro-reactflow/styles.css";`,
-          );
-        }
+        if (injectStyles) pageStylesheet.setup({ config, injectScript, updateConfig });
 
         if (configureSsr) {
           updateConfig({
@@ -114,6 +113,7 @@ import "@sjohansson/astro-reactflow/styles.css";`,
           });
         }
       },
+      "astro:routes:resolved": pageStylesheet.routesResolved,
     },
   };
 }
