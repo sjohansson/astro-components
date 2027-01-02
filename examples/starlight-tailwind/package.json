@@ -14,6 +14,11 @@
     "@sjohansson/astro-update-notice": "workspace:*",
     "@sjohansson/astro-version-note": "workspace:*",
     "@sjohansson/astro-votes": "workspace:*",
+    "@sjohansson/astro-reactflow": "workspace:*",
+    "@astrojs/react": "^7.0.0",
+    "@xyflow/react": "^13.0.3",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.3.4",
     "tailwindcss": "^4.3.5"
