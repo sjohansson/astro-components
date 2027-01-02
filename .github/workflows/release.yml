@@ -12,8 +12,7 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -39,6 +38,16 @@ jobs:
       - name: Build packages
         run: pnpm run build
 
+      # A pull request opened with GITHUB_TOKEN gets no CI run until someone approves it. One opened by the app does.
+      - name: Create the bot token
+        id: bot
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          client-id: ${{ vars.ASTRO_COMPONENTS_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ASTRO_COMPONENTS_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Create Release Pull Request or Publish
         id: changesets
         # v2 is the line that works with Changesets CLI v3: it learns what was published from the CHANGESETS_OUTPUT
@@ -46,6 +55,7 @@ jobs:
         # in the publish output, which CLI v3 no longer prints, so it published to npm and stopped there.
         uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
+          github-token: ${{ steps.bot.outputs.token }}
           publish-script: pnpm run changeset:publish
           version-script: pnpm run changeset:version
           commit-message: "chore: release packages"
