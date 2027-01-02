@@ -23,7 +23,7 @@
     "check:packages": "pnpm --filter \"./packages/*\" exec publint run --strict",
     "check:size": "node scripts/check-size.mjs",
     "changeset": "changeset",
-    "changeset:version": "changeset version",
+    "changeset:version": "changeset version && biome format --write packages",
     "changeset:publish": "pnpm run build && changeset publish",
     "clean": "pnpm --filter \"./packages/*\" run clean && node -e \"fs.rmSync('node_modules',{recursive:true,force:true})\"",
     "dev": "pnpm --filter \"./packages/*\" --parallel run dev"
