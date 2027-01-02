@@ -601,7 +601,12 @@ function ReactFlowWrapperInner({
 
   const focusButtonLabel = isFocusMode ? "Exit focus mode (Esc)" : "Enter focus mode";
 
-  const containerClassName = ["reactflow-wrapper", isFocusMode ? "reactflow-focus-mode" : "", className || ""]
+  // `not-content` keeps Starlight's spacing for prose out of the diagram.
+  const containerClassName = [
+    "reactflow-wrapper not-content",
+    isFocusMode ? "reactflow-focus-mode" : "",
+    className || "",
+  ]
     .filter(Boolean)
     .join(" ");
 

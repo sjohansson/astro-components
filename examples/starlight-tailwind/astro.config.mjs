@@ -1,6 +1,7 @@
 // @ts-check
 
 import starlight from "@astrojs/starlight";
+import reactFlow from "@sjohansson/astro-reactflow/integration";
 import updateNotice from "@sjohansson/astro-update-notice/integration";
 import versionNote from "@sjohansson/astro-version-note/integration";
 import votes from "@sjohansson/astro-votes/integration";
@@ -20,6 +21,7 @@ export default defineConfig({
     updateNotice(),
     versionNote(),
     votes({ transport: "none" }),
+    reactFlow(),
   ],
   // Linked, so the pages also work under a Content Security Policy without inline styles.
   build: { inlineStylesheets: "never" },

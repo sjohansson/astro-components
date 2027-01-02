@@ -284,12 +284,18 @@ importers:
 
   examples/starlight-tailwind:
     dependencies:
+      '@astrojs/react':
+        specifier: ^7.0.0
+        version: 7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@astrojs/starlight':
         specifier: ^0.43.4
         version: 0.43.4(astro@7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(typescript@6.0.3)
       '@astrojs/starlight-tailwind':
         specifier: ^5.0.0
         version: 5.0.0(@astrojs/starlight@0.43.4(astro@7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(typescript@6.0.3))(tailwindcss@4.3.5)
+      '@sjohansson/astro-reactflow':
+        specifier: workspace:*
+        version: link:../../packages/astro-reactflow
       '@sjohansson/astro-update-notice':
         specifier: workspace:*
         version: link:../../packages/astro-update-notice
@@ -302,9 +308,18 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
+      '@xyflow/react':
+        specifier: ^13.0.3
+        version: 13.1.0(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       astro:
         specifier: ^7.3.4
         version: 7.5.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
+      react:
+        specifier: ^19.2.7
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.7
+        version: 19.3.1(react@19.3.1)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
