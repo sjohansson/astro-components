@@ -1,5 +1,29 @@
 # @sjohansson/astro-reactflow
 
+## 0.7.0
+
+### Minor Changes
+
+- 010af18: Make diagrams make sense to screen readers. The diagram is a figure named after its title, and each connection is named after the nodes it joins ("Start to Process") instead of their ids ("Edge from 1 to 2"). In static diagrams, nodes and edges are no longer tab stops: there was nothing to do with them, yet they were announced with instructions for selecting and moving them.
+- 1d5e563: Load the diagram stylesheets only on pages with a diagram. The integration put about 25 kB of CSS on every page of the
+  site; `injectStyles` is now off by default, and Astro links the component's own stylesheets where it is used. No change is
+  needed in your site. If you relied on the React Flow CSS on pages without `ReactFlowWrapper`, set `injectStyles: true`.
+
+### Patch Changes
+
+- 5700324: Keep Tab inside focus mode also when it is pressed right as a zoom button reaches its limit, before the browser has moved focus.
+- fdf1e07: Fix PNG and SVG export. Exported images were missing all edges, showed the controls, minimap and export buttons, and were
+  cut off at the visible part of the diagram. They now show the whole diagram without the surrounding controls, use the
+  wrapper's background color (`--arf-surface`), and are named after the diagram `title`.
+- 349f5c8: Keep Tab inside focus mode after zooming to the limit with the keyboard. The zoom button is disabled there and loses focus, and Shift+Tab then moved to the page behind the diagram.
+- 7c3c4a7: Focus mode now covers the page wherever the diagram sits. Inside an element with a transform it was confined to that element, and anything with a higher `z-index` showed on top. It is announced as a dialog with the diagram's title, and Tab stays inside it instead of moving into the page behind.
+- 099f5f6: Load `html-to-image` on the first PNG or SVG export instead of with the component. Pages with a diagram no longer
+  download it unless a visitor exports.
+- 01cd74e: Show changes to the `nodes` prop on static diagrams. Only `edges` updated before. This matters when `ReactFlowWrapper` is
+  used inside another React component. Interactive diagrams still keep their own state after the first render.
+- d97d361: Keep the page's own `overflow` on `<body>`. Removing a diagram from the page always cleared it, even when focus mode was
+  never opened, which could undo the scroll lock of an open dialog. Focus mode now restores the value it found.
+
 ## 0.6.1
 
 ### Patch Changes
