@@ -222,6 +222,13 @@ describe("ReactFlowWrapper", () => {
         fireEvent.keyDown(document.body, { key: "Tab", shiftKey });
         expect(document.activeElement).toBe(target);
       }
+
+      // Until the next frame the disabled button still has it.
+      const disabled = stops[1] as HTMLButtonElement;
+      disabled.focus();
+      disabled.disabled = true;
+      fireEvent.keyDown(disabled, { key: "Tab", shiftKey: true });
+      expect(document.activeElement).toBe(last);
     });
 
     it("shows the title in the focus-mode panel", async () => {
