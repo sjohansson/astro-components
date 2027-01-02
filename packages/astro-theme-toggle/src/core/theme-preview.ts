@@ -1,3 +1,4 @@
+import { adoptStyles } from "../../../../shared/dom/adopt-styles";
 import { escapeHtml } from "../../../../shared/dom/escape-html";
 import { SSRSafeHTMLElement } from "../../../../shared/dom/ssr-base";
 import { filterThemesByPreset, groupByFamily, parseThemes } from "../theme-config";
@@ -66,7 +67,7 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
     const value = escapeHtml(color);
     return `
       <div class="tp-color-item">
-        <div class="tp-color-swatch" style="background-color: ${value}"></div>
+        <div class="tp-color-swatch" data-color="${value}"></div>
         <div class="tp-color-info">
           <span class="tp-color-name">${name}</span>
           <code class="tp-color-var">${varName}</code>
@@ -157,12 +158,12 @@ export class ThemePreviewElement extends SSRSafeHTMLElement {
       </div>
     `;
 
-    if (!document.getElementById("theme-preview-styles")) {
-      const style = document.createElement("style");
-      style.id = "theme-preview-styles";
-      style.textContent = ThemePreviewElement.styles;
-      document.head.appendChild(style);
+    // Set from script: a Content Security Policy blocks `style` attributes in markup.
+    for (const swatch of this.querySelectorAll<HTMLElement>(".tp-color-swatch")) {
+      swatch.style.backgroundColor = swatch.dataset["color"] ?? "";
     }
+
+    adoptStyles(ThemePreviewElement.styles);
   }
 
   static readonly styles = `

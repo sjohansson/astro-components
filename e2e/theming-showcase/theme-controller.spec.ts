@@ -51,3 +51,22 @@ for (const side of ["left", "right"] as const) {
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   });
 }
+
+test("the elements are styled under a Content Security Policy that blocks inline styles", async ({ page }) => {
+  await page.route("/", async (route) => {
+    const response = await route.fetch();
+    // The example inlines some of its own CSS, which this policy would block too.
+    const body = (await response.text()).replaceAll(/<style\b[^>]*>.*?<\/style>/gs, "");
+    await route.fulfill({
+      response,
+      body,
+      headers: { ...response.headers(), "content-security-policy": "style-src 'self'" },
+    });
+  });
+  await page.goto("/");
+
+  await expect(page.locator(".theme-trigger")).toHaveCSS("border-radius", "8px");
+  await expect(page.getByRole("menu")).toBeHidden();
+  const swatch = page.locator(".tp-color-swatch").nth(1);
+  await expect(swatch).toHaveCSS("background-color", "rgb(248, 249, 250)");
+});

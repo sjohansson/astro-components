@@ -298,6 +298,11 @@ The choices themselves are in `theme-family`, `theme-contrast`, `theme-variation
 `theme-mode`, and in `theme` when it is `light` or `dark`. They are written when the visitor picks something, not on page
 load.
 
+### Content Security Policy
+
+The elements work with `style-src 'self'`. The script above is inline, so `script-src` needs its hash. Build the hash from
+the same string that is injected: `themeInitScript`, or `generateThemeInitScript()` with your options.
+
 ### Integration options
 
 | Option                | Description                                          | Default        |

@@ -130,11 +130,12 @@ describe("<theme-toggle> rendering", () => {
     expect(el.querySelector(".sr-only")?.textContent).toBe("Toggle theme");
   });
 
-  it("injects the stylesheet once", () => {
+  it("adds its styles to the document once, without a <style> element", () => {
     mount();
     mount();
-    expect(document.querySelectorAll("#theme-toggle-styles")).toHaveLength(1);
-    expect(document.getElementById("theme-toggle-styles")?.textContent).toBe(ThemeToggleElement.styles);
+    const own = document.adoptedStyleSheets.filter((sheet) => sheet.cssRules[0]?.cssText.includes("theme-toggle"));
+    expect(own).toHaveLength(1);
+    expect(document.querySelector("style")).toBeNull();
   });
 });
 

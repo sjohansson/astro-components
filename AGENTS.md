@@ -20,7 +20,7 @@ packages/
   astro-plausible/       # Plausible tracker + event relay (@sjohansson/astro-plausible)
 shared/
   analytics-relay/       # Relay and `init` CLI source that astro-umami and astro-plausible bundle
-  dom/                   # Small helpers for the Web Components: SSR-safe base class, HTML escaping
+  dom/                   # Small helpers for the Web Components: SSR-safe base class, HTML escaping, styles
 examples/
   basic-usage/           # Example Astro site using all packages
   theming-showcase/      # Theme toggle showcase (inline colors)
@@ -228,7 +228,8 @@ pnpm changeset:publish   # build + publish to npm
 
 - Use **Light DOM** (not Shadow DOM) so styles integrate with the host page and
   class-based dark mode (`.dark`) works without `:host-context`.
-- Inject styles once via a `<style>` tag with a unique ID check.
+- Add styles from script with `adoptStyles()` from `shared/dom/adopt-styles.ts`, not a `<style>` tag: a strict Content
+  Security Policy blocks those, and `style` attributes in markup. Setting `element.style` is fine.
 - Follow this pattern: `connectedCallback` renders, `disconnectedCallback` cleans up
   event listeners, `attributeChangedCallback` re-renders when connected.
 - For SPA navigation support, listen for `astro:after-swap` in `connectedCallback`
