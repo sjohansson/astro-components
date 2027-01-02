@@ -324,6 +324,8 @@ GitHub Actions (`.github/workflows/`):
   - `build` job: Build all packages, verify `dist/` directories exist, check published files and sizes, build the
     examples (Node 26)
 - **release.yml** — runs on push to `main`:
+  - `checks` job: Biome, typecheck and Vitest with the coverage thresholds. The `release` job waits for it, so a
+    failure stops the publish. The compat and browser tests run only in `ci.yml`.
   - Changesets action: creates release PRs, or publishes to npm and then pushes a git tag and creates a GitHub
     release for each published package (Node 26). The action major must match the Changesets CLI major (action v2
     for CLI 3.x), or it publishes without tags and releases.
