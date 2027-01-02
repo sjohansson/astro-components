@@ -32,6 +32,10 @@ const { title = "Astro Components Example", transitions = false } = Astro.props;
         padding: 2rem;
       }
 
+      :global(.dark) {
+        color-scheme: dark;
+      }
+
       :global(.dark) body {
         color: #ddd;
         background: #1a1a1a;

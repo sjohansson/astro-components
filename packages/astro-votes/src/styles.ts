@@ -8,7 +8,7 @@ export const VOTE_BUTTONS_STYLES = `
   --votes-fg: currentColor;
   --votes-bg: transparent;
   --votes-border: currentColor;
-  --votes-accent: currentColor;
+  --votes-accent: CanvasText;
   --votes-accent-fg: Canvas;
   --votes-radius: 999px;
   --votes-focus: currentColor;
