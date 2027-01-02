@@ -1,5 +1,14 @@
 # @sjohansson/astro-version-note
 
+## 0.5.1
+
+### Patch Changes
+
+- 4e22a49: Tailwind's reset, and resets like it, no longer remove the padding and bottom margin of the panel. Those two now sit
+  outside the `version-note` cascade layer. If you change them from a layer of your own, move that rule out of the layer.
+- 8811beb: The integration now adds its styles to pages that other integrations inject, such as every Starlight page. They had no
+  styles there, so the panel was always open.
+
 ## 0.5.0
 
 ### Minor Changes

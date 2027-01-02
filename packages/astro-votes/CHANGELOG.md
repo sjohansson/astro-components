@@ -1,5 +1,14 @@
 # @sjohansson/astro-votes
 
+## 0.2.1
+
+### Patch Changes
+
+- 7f04f48: Fix the default colors of a pressed vote button, whose icon and count had the same color as the background. The default
+  of `--votes-accent` is now `CanvasText`. Sites that set both `--votes-accent` and `--votes-accent-fg` see no change.
+- ff61dc2: The integration now adds its styles to pages that other integrations inject, such as every Starlight page, where the
+  buttons had none. Starlight's spacing for text no longer moves the buttons out of line.
+
 ## 0.2.0
 
 ### Minor Changes

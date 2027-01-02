@@ -1,6 +1,6 @@
 {
   "name": "@sjohansson/astro-reactflow",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "React Flow diagram integration for Astro sites",
   "type": "module",
   "main": "./dist/index.js",
